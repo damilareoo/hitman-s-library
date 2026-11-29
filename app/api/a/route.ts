@@ -10,6 +10,8 @@ import { teamFromCookie } from '@/lib/beacon/team'
 
 const OWN = 'hitmanslibrary.xyz'
 const KINDS = /^[a-z][a-z_]{1,39}$/
+const VITALS = new Set(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'])
+const RATINGS = new Set(['good', 'needs-improvement', 'poor'])
 const none = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
 
 function hostOf(u: unknown): string | null {
@@ -34,6 +36,20 @@ export async function POST(req: NextRequest) {
     b = JSON.parse(text)
   } catch { return none() }
 
+  // Page speed from the browser (lib/beacon/client.ts › vitals): its own table, so it never counts as a click.
+  if (b?.k === 'vital') {
+    const metric = typeof b.m === 'string' && VITALS.has(b.m) ? b.m : null
+    const value = typeof b.val === 'number' && Number.isFinite(b.val) && b.val >= 0 && b.val < 600000 ? b.val : null
+    if (!metric || value == null || !clip(b.v, 40)) return none()
+    const rating = RATINGS.has(b.r) ? b.r : null
+    try {
+      await getSql()`
+        INSERT INTO vitals (metric, value, rating, path, device, country, visitor)
+        VALUES (${metric}, ${value}, ${rating}, ${clip(b.p, 300)}, ${agentOf(ua!).device}, ${clip(req.headers.get('cf-ipcountry'), 2)}, ${clip(b.v, 40)})`
+    } catch { /* a lost sample is fine */ }
+    return none()
+  }
+
   const kind = typeof b?.k === 'string' && KINDS.test(b.k) ? b.k : null
   const visitor = clip(b?.v, 40)
   const session = clip(b?.s, 40)
@@ -43,14 +59,16 @@ export async function POST(req: NextRequest) {
   const agent = agentOf(ua!)
   const team = await teamFromCookie(req.headers.get('cookie'))
   const landing = b.l === true
+  const tag = landing ? clip(b.src, 60) : null
 
   try {
     await getSql()`
-      INSERT INTO hits (kind, visitor, session, team, path, site, target, source, referrer, campaign, landing, device, browser, os, country)
+      INSERT INTO hits (kind, visitor, session, team, path, site, target, source, referrer, campaign, tag, medium, content, landing, device, browser, os, country)
       VALUES (
         ${kind}, ${visitor}, ${session}, ${team}, ${clip(b.p, 300)}, ${clip(b.site, 120)}, ${clip(b.t, 120)},
-        ${landing ? sourceOf(referrer, clip(b.src, 60), OWN, agent.browser) : null},
-        ${landing ? referrer : null}, ${landing ? clip(b.c, 80) : null}, ${landing},
+        ${landing ? sourceOf(referrer, tag, OWN, agent.browser) : null},
+        ${landing ? referrer : null}, ${landing ? clip(b.c, 80) : null},
+        ${tag?.toLowerCase() ?? null}, ${landing ? clip(b.md, 60)?.toLowerCase() ?? null : null}, ${landing ? clip(b.ct, 80) : null}, ${landing},
         ${agent.device}, ${agent.browser}, ${agent.os}, ${clip(req.headers.get('cf-ipcountry'), 2)}
       )`
   } catch { /* a lost hit is not worth an error page */ }

@@ -451,16 +451,33 @@ visits apart from everyone else's.
   link. Every `track()` call in `lib/analytics.ts` is mirrored to it too: panel
   opens, copies, exports, pricing, checkout.
 - A visitor is a random ID in localStorage; a session ends after 30 quiet minutes.
-  The first hit of a session carries the referrer and `?utm_source=` / `?ref=`,
+  The first hit of a session carries the referrer, `?utm_source=` / `?ref=`,
+  `?utm_medium=`, `?utm_campaign=` and `?utm_content=`,
   grouped into a platform (X, LinkedIn, Google and so on) by `lib/beacon/parse.ts`.
   Device, browser and OS come from the user agent; country from Cloudflare. Bots,
   scripts and other origins are dropped. Rows live in `hits` (`scripts/033-hits.sql`).
 - Team: `/admin/analytics` makes a signed "this is me" link per teammate. Opening it
   sets a `hl_team` cookie; any browser that ever carried it counts as team,
   including its visits from before.
-- `/admin/analytics` (admin session) shows views, unique visitors, clicks and team
-  activity, with sources, clicks per source, sites, a funnel to Pro, devices,
-  countries, return visits, and plain-language insights (`lib/read/analytics.ts`).
+- Speed: `components/web-vitals.tsx` reports LCP, INP, CLS, FCP and TTFB from each
+  page load (Next's own measuring code) to the same endpoint; rows live in `vitals`.
+- Crawlers never run the beacon, so the Worker counts them (`lib/edge/bot-count.ts`):
+  one upsert per crawler page request into `bot_hits`, grouped as Search, AI, Social
+  or Tools by `botOf()` in `lib/beacon/parse.ts`. Schema: `scripts/034-analytics-v2.sql`.
+- `/admin/analytics` (admin session), laid out like Vercel's Web Analytics with
+  Cloudflare's filters:
+  - one row scopes the page: whose visits, `+ Filter` (page, entry or exit page,
+    source, referrer, UTM source/medium/campaign/content, country, device, browser,
+    system, event, site), and the period. Clicking any row in any panel adds it as a
+    filter; filters live in the address (`?f.country=NG`). A filter keeps the visits
+    that match and counts everything they did.
+  - four figures (visitors, page views, bounce rate, visit duration) over one chart,
+    this period against the one before, or visitors by hour of the week.
+  - panels: Pages / Entry / Exit, Sources / Referrers / UTM (with a per-source
+    trend), Countries / Devices / Browsers / Systems, Events (each with its detail
+    and sites), Sites, From visit to Pro, Speed, Came back (weekly cohorts),
+    Crawlers, and Team. A live count of people on the site sits in the header.
+  - Queries: `lib/read/analytics.ts`; live count: `/api/admin/analytics/live`.
 - Add `?ref=x`, `?ref=linkedin` etc. to links you post: in-app browsers often drop
   the referrer, and the tag names the platform anyway.
 

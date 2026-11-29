@@ -85,6 +85,18 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-11-29',
+    title: 'Every Pathway',
+    items: [
+      { type: 'improved', author: 'damilare', text: 'Visit counts rebuilt: four figures over one chart, then clear tabbed panels' },
+      { type: 'new', author: 'damilare', text: 'Click any row to filter every number by it, kept in the address' },
+      { type: 'new', author: 'damilare', text: 'Entry and exit pages, referrers and all UTM tags get their own tabs' },
+      { type: 'new', author: 'damilare', text: 'Page speed from real visits: loading, responsiveness and stability per page' },
+      { type: 'new', author: 'damilare', text: 'Search, AI and social crawlers are counted separately from people' },
+      { type: 'new', author: 'damilare', text: 'A live count of people on the site, and weekly come-back cohorts' },
+    ],
+  },
+  {
     date: '2026-11-19',
     title: 'Clearer Counts',
     items: [
