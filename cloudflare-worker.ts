@@ -103,7 +103,7 @@ export default {
     if (insecure) return insecure
     const res = await handle(request, env, ctx, url)
     // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
-    const crawled = env.DATABASE_URL ? botPath(request.method, url) : null
+    const crawled = env.DATABASE_URL ? botPath(request.method, url, request.headers) : null
     if (crawled) {
       if (!process.env.DATABASE_URL) process.env.DATABASE_URL = env.DATABASE_URL
       ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
