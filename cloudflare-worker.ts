@@ -27,6 +27,7 @@ import { queryDesigns } from './lib/design-queries'
 import { securityHeaders, withSecurityHeaders } from './lib/edge/security-headers'
 import { matchOwnImage, imageHeaders } from './lib/edge/image-pass'
 import { httpsRedirect } from './lib/edge/https'
+import { botPath, countBot } from './lib/edge/bot-count'
 import { STORED_AT, browserHeaders, cacheKey, cacheKind, storedHeaders } from './lib/edge/edge-cache'
 
 interface Ctx {
@@ -101,6 +102,12 @@ export default {
     const insecure = httpsRedirect(url)
     if (insecure) return insecure
     const res = await handle(request, env, ctx, url)
+    // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
+    const crawled = env.DATABASE_URL ? botPath(request.method, url) : null
+    if (crawled) {
+      if (!process.env.DATABASE_URL) process.env.DATABASE_URL = env.DATABASE_URL
+      ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
+    }
     return withSecurityHeaders(res, securityHeaders({
       enforceCsp: env.CSP_ENFORCE === '1',
       previewOrigin: previewOriginFor(url),

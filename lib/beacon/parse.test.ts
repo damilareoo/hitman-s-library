@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { agentOf, cleanTeamName, isBot, sourceOf } from './parse'
+import { agentOf, botOf, cleanTeamName, isBot, sourceOf } from './parse'
 
 describe('sourceOf', () => {
   test('groups referrers into platforms', () => {
@@ -61,4 +61,19 @@ test('team names are short and plain', () => {
   expect(cleanTeamName('  Ada  Lovelace ')).toBe('Ada Lovelace')
   expect(cleanTeamName('<script>')).toBeNull()
   expect(cleanTeamName('x'.repeat(30))).toBeNull()
+})
+
+describe('botOf', () => {
+  test('names crawlers and groups them', () => {
+    expect(botOf('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)')).toEqual({ bot: 'Googlebot', family: 'Search' })
+    expect(botOf('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)')).toEqual({ bot: 'GPTBot (OpenAI)', family: 'AI' })
+    expect(botOf('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)')?.family).toBe('AI')
+    expect(botOf('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot')?.bot).toBe('ChatGPT (for a person)')
+    expect(botOf('Twitterbot/1.0')?.family).toBe('Social')
+    expect(botOf('curl/8.4.0')).toEqual({ bot: 'Script', family: 'Tools' })
+    expect(botOf(null)).toEqual({ bot: 'No user agent', family: 'Other' })
+  })
+  test('people are not bots', () => {
+    expect(botOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36')).toBeNull()
+  })
 })

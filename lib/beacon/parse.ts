@@ -80,7 +80,61 @@ export function sourceOf(referrerHost: string | null, tag: string | null, ownHos
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|puppeteer|playwright|phantom|preview|facebookexternalhit|embedly|quora link|vercel|cloudflare|python|curl|wget|httpclient|axios|node-fetch|go-http/i
 
 export function isBot(ua: string | null): boolean {
-  return !ua || ua.length < 20 || BOT.test(ua)
+  return !ua || ua.length < 20 || BOT.test(ua) || AGENT_FETCH.test(ua)
+}
+
+/** AI assistants fetching a page for a person: not people, and their names carry no "bot". */
+const AGENT_FETCH = /chatgpt-user|claude-user|perplexity-user|mistralai-user|duckassist/i
+
+/** Known crawlers by name, most specific first, with the family the dashboard groups them in. */
+const BOTS: [RegExp, string, BotFamily][] = [
+  [/googlebot|google-inspectiontool|googleother/i, 'Googlebot', 'Search'],
+  [/bingbot|bingpreview/i, 'Bingbot', 'Search'],
+  [/applebot/i, 'Applebot', 'Search'],
+  [/duckduckbot/i, 'DuckDuckBot', 'Search'],
+  [/yandex/i, 'YandexBot', 'Search'],
+  [/baiduspider/i, 'Baiduspider', 'Search'],
+  [/gptbot/i, 'GPTBot (OpenAI)', 'AI'],
+  [/oai-searchbot/i, 'OAI-SearchBot (OpenAI)', 'AI'],
+  [/chatgpt-user/i, 'ChatGPT (for a person)', 'AI'],
+  [/claudebot|claude-searchbot|anthropic-ai/i, 'ClaudeBot (Anthropic)', 'AI'],
+  [/claude-user/i, 'Claude (for a person)', 'AI'],
+  [/perplexitybot/i, 'PerplexityBot', 'AI'],
+  [/perplexity-user/i, 'Perplexity (for a person)', 'AI'],
+  [/ccbot/i, 'CCBot (Common Crawl)', 'AI'],
+  [/bytespider/i, 'Bytespider (ByteDance)', 'AI'],
+  [/amazonbot/i, 'Amazonbot', 'AI'],
+  [/meta-externalagent|meta-externalfetcher/i, 'Meta AI', 'AI'],
+  [/google-extended/i, 'Google-Extended', 'AI'],
+  [/mistralai-user/i, 'Mistral (for a person)', 'AI'],
+  [/twitterbot/i, 'X preview', 'Social'],
+  [/linkedinbot/i, 'LinkedIn preview', 'Social'],
+  [/facebookexternalhit|facebookcatalog/i, 'Facebook preview', 'Social'],
+  [/slackbot|slack-imgproxy/i, 'Slack preview', 'Social'],
+  [/discordbot/i, 'Discord preview', 'Social'],
+  [/whatsapp/i, 'WhatsApp preview', 'Social'],
+  [/telegrambot/i, 'Telegram preview', 'Social'],
+  [/redditbot/i, 'Reddit preview', 'Social'],
+  [/pinterest/i, 'Pinterest', 'Social'],
+  [/ahrefsbot/i, 'AhrefsBot', 'Tools'],
+  [/semrushbot/i, 'SemrushBot', 'Tools'],
+  [/mj12bot/i, 'MJ12bot', 'Tools'],
+  [/dotbot/i, 'DotBot', 'Tools'],
+  [/uptimerobot|pingdom|statuscake|better ?uptime/i, 'Uptime monitor', 'Tools'],
+  [/lighthouse|pagespeed|gtmetrix/i, 'Speed test', 'Tools'],
+  [/headless|puppeteer|playwright|phantom/i, 'Headless browser', 'Tools'],
+  [/python|curl|wget|httpclient|axios|node-fetch|go-http|okhttp|java\//i, 'Script', 'Tools'],
+]
+
+export type BotFamily = 'Search' | 'AI' | 'Social' | 'Tools' | 'Other'
+
+/** Which crawler a request is, or null for a person. */
+export function botOf(ua: string | null): { bot: string; family: BotFamily } | null {
+  if (!isBot(ua)) return null
+  if (!ua) return { bot: 'No user agent', family: 'Other' }
+  for (const [re, bot, family] of BOTS) if (re.test(ua)) return { bot, family }
+  const named = ua.match(/([A-Za-z][\w.-]*(?:bot|crawler|spider))/i)?.[1]
+  return { bot: named ? named.slice(0, 40) : 'Other crawler', family: 'Other' }
 }
 
 export interface Agent { device: 'Mobile' | 'Tablet' | 'Desktop'; browser: string; os: string }

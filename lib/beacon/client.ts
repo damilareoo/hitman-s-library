@@ -76,10 +76,22 @@ export function hit(kind: string, data: { site?: unknown; target?: unknown } = {
     body.r = document.referrer || undefined
     body.src = q.get('utm_source') || q.get('ref') || q.get('via') || undefined
     body.c = q.get('utm_campaign') || undefined
+    body.md = q.get('utm_medium') || undefined
+    body.ct = q.get('utm_content') || undefined
     s.landed = true
     set(SESSION, JSON.stringify(s))
   }
   const json = JSON.stringify(body)
+  try {
+    if (navigator.sendBeacon?.(ENDPOINT, new Blob([json], { type: 'text/plain' }))) return
+  } catch { /* fall through */ }
+  fetch(ENDPOINT, { method: 'POST', body: json, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {})
+}
+
+/** One Web Vital for this page load (LCP, INP, CLS, FCP, TTFB), from next/web-vitals. */
+export function vital(m: { name: string; value: number; rating?: string }) {
+  if (typeof window === 'undefined' || !counting()) return
+  const json = JSON.stringify({ k: 'vital', v: visitorId(), p: location.pathname, m: m.name, val: Math.round(m.value * 1000) / 1000, r: m.rating })
   try {
     if (navigator.sendBeacon?.(ENDPOINT, new Blob([json], { type: 'text/plain' }))) return
   } catch { /* fall through */ }

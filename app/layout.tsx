@@ -1,3 +1,4 @@
+import { WebVitals } from '@/components/web-vitals'
 import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { MotionProvider } from "@/components/motion-provider"
@@ -168,6 +169,7 @@ export default function RootLayout({
           <MotionProvider>
             <SoundsProvider>
               <SmoothScroll />
+              <WebVitals />
               {children}
               <SignInSheet />
             </SoundsProvider>
