@@ -3,7 +3,7 @@ import { storedHeaders, browserHeaders, STORED_AT } from './edge-cache'
 
 test('the stored copy is kept at the edge for a day, stamped with its age', () => {
   const s = storedHeaders(new Headers({ 'cache-control': 'public, s-maxage=60', vary: 'rsc' }), 1000)
-  expect(s.get('cache-control')).toBe('public, max-age=86400')
+  expect(s.get('cache-control')).toBe('public, max-age=604800')
   expect(s.get(STORED_AT)).toBe('1000')
   expect(s.get('vary')).toBeNull()
 })
@@ -83,5 +83,20 @@ describe('cacheKind: per-person Pro reads', () => {
   })
   test('watch, keys, mcp and trends never cache', () => {
     for (const p of ['/api/watch', '/api/keys', '/api/mcp', '/api/trends']) expect(k(p)).toBeNull()
+  })
+})
+
+import { freshSeconds, KEEP_SECONDS } from './edge-cache'
+describe('freshSeconds', () => {
+  test('pages built only from the code stay fresh until the next deploy', () => {
+    for (const p of ['/privacy', '/terms', '/changelog', '/robots.txt', '/api/changelog']) {
+      expect(freshSeconds(p.startsWith('/api') ? 'api' : 'page', p)).toBe(KEEP_SECONDS)
+    }
+  })
+  test('library pages refresh within half an hour, APIs within five minutes', () => {
+    expect(freshSeconds('page', '/')).toBe(1800)
+    expect(freshSeconds('page', '/site/linear.app')).toBe(1800)
+    expect(freshSeconds('page', '/privacy-extra')).toBe(1800)
+    expect(freshSeconds('api', '/api/design/filter-advanced')).toBe(300)
   })
 })

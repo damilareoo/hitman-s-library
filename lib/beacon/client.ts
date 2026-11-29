@@ -1,6 +1,7 @@
 // lib/beacon/client.ts
 // The browser half of our own visit counter. Sends one small beacon to
-// /api/a per page view and per click worth counting. No cookies, no names:
+// /api/a per page view and per click worth counting, and one batch of page
+// speed numbers per visit. No cookies, no names:
 // a random visitor id in localStorage and a session that ends after 30 quiet
 // minutes, the way most analytics tools count them.
 
@@ -81,21 +82,40 @@ export function hit(kind: string, data: { site?: unknown; target?: unknown } = {
     s.landed = true
     set(SESSION, JSON.stringify(s))
   }
-  const json = JSON.stringify(body)
+  send(JSON.stringify(body))
+}
+
+function send(json: string) {
   try {
     if (navigator.sendBeacon?.(ENDPOINT, new Blob([json], { type: 'text/plain' }))) return
   } catch { /* fall through */ }
   fetch(ENDPOINT, { method: 'POST', body: json, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {})
 }
 
-/** One Web Vital for this page load (LCP, INP, CLS, FCP, TTFB), from next/web-vitals. */
+/**
+ * Page speed (LCP, INP, CLS, FCP, TTFB, from next/web-vitals), held until the
+ * tab is hidden and sent as one beacon: one request per visit instead of one
+ * per number. A metric reported twice (INP and CLS update) keeps its latest value.
+ */
+const pending = new Map<string, { m: string; val: number; r?: string; p: string }>()
+let flushing = false
+
+function flushVitals() {
+  if (!pending.size) return
+  const ms = [...pending.values()]
+  pending.clear()
+  send(JSON.stringify({ k: 'vitals', v: visitorId(), p: location.pathname, ms }))
+}
+
 export function vital(m: { name: string; value: number; rating?: string }) {
   if (typeof window === 'undefined' || !counting()) return
-  const json = JSON.stringify({ k: 'vital', v: visitorId(), p: location.pathname, m: m.name, val: Math.round(m.value * 1000) / 1000, r: m.rating })
-  try {
-    if (navigator.sendBeacon?.(ENDPOINT, new Blob([json], { type: 'text/plain' }))) return
-  } catch { /* fall through */ }
-  fetch(ENDPOINT, { method: 'POST', body: json, keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {})
+  const p = location.pathname
+  pending.set(`${m.name} ${p}`, { m: m.name, val: Math.round(m.value * 1000) / 1000, r: m.rating, p })
+  if (!flushing) {
+    flushing = true
+    addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushVitals() })
+    addEventListener('pagehide', flushVitals)
+  }
 }
 
 function view() {
