@@ -38,3 +38,8 @@ jobs:
           if [[ "$IDS" =~ ^[0-9,]+$ ]]; then ARGS+=(--ids "$IDS"); fi
           if [ "$DRY" = "true" ]; then ARGS+=(--dry); fi
           bun scripts/recheck.ts "${ARGS[@]}"
+      - name: Prune old analytics
+        if: ${{ !cancelled() && inputs.dry != true }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: bun scripts/prune-analytics.ts

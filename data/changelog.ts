@@ -85,6 +85,13 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-11-29',
+    title: 'Lighter Load',
+    items: [
+      { type: 'improved', author: 'damilare', text: 'Pages are answered from the nearest cache far more often, so fewer slow first loads' },
+    ],
+  },
+  {
     date: '2026-11-19',
     title: 'Clearer Counts',
     items: [

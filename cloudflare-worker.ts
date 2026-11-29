@@ -10,8 +10,9 @@
 //
 // What is cached: anonymous GETs of pages and public read APIs, per URL and per
 // deployed version (a new deploy never serves HTML that points at old assets).
-// Fresh for a short window, then served stale while one request refreshes it in
-// the background, so visitors almost never wait on a render.
+// Fresh for a while (lib/edge/edge-cache.ts › freshSeconds), then served stale
+// while one request refreshes it in the background, so visitors almost never
+// wait on a render.
 //
 // What never is: admin, cron, the preview proxy, forms, unsubscribe, Next's
 // client-navigation (RSC) requests, anything carrying the admin cookie, and any
@@ -28,7 +29,8 @@ import { securityHeaders, withSecurityHeaders } from './lib/edge/security-header
 import { matchOwnImage, imageHeaders } from './lib/edge/image-pass'
 import { httpsRedirect } from './lib/edge/https'
 import { botPath, countBot } from './lib/edge/bot-count'
-import { STORED_AT, browserHeaders, cacheKey, cacheKind, storedHeaders } from './lib/edge/edge-cache'
+import { ingest } from './lib/beacon/ingest'
+import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders } from './lib/edge/edge-cache'
 
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void
@@ -42,7 +44,10 @@ interface Env {
   [key: string]: unknown
 }
 
-const FRESH_SECONDS = { page: 300, api: 60 } as const
+/** Copy the secrets lib/ reads from process.env, for code that runs outside Next. */
+function shareEnv(env: Env, ...keys: string[]) {
+  for (const k of keys) if (typeof env[k] === 'string' && !process.env[k]) process.env[k] = env[k] as string
+}
 
 async function store(cache: Cache, key: Request, res: Response): Promise<void> {
   if (res.status !== 200 || res.headers.has('set-cookie')) return
@@ -101,11 +106,17 @@ export default {
     const url = new URL(request.url)
     const insecure = httpsRedirect(url)
     if (insecure) return insecure
+    // The visit counter, answered here: it is the most common request, and
+    // starting Next for one insert cost most of the free plan's CPU budget.
+    if (url.pathname === '/api/a' && request.method === 'POST' && env.DATABASE_URL) {
+      shareEnv(env, 'DATABASE_URL', 'ADMIN_SESSION_SECRET', 'ADMIN_PASSWORD')
+      return ingest(request)
+    }
     const res = await handle(request, env, ctx, url)
     // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
     const crawled = env.DATABASE_URL ? botPath(request.method, url, request.headers) : null
     if (crawled) {
-      if (!process.env.DATABASE_URL) process.env.DATABASE_URL = env.DATABASE_URL
+      shareEnv(env, 'DATABASE_URL')
       ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
     }
     return withSecurityHeaders(res, securityHeaders({
@@ -150,7 +161,7 @@ async function handle(request: Request, env: Env, ctx: Ctx, url: URL): Promise<R
 
   if (hit) {
     const age = (Date.now() - Number(hit.headers.get(STORED_AT) ?? 0)) / 1000
-    if (age <= FRESH_SECONDS[k]) return forBrowser(hit, 'HIT')
+    if (age <= freshSeconds(k, url.pathname)) return forBrowser(hit, 'HIT')
     // Stale: answer now, refresh once in the background.
     ctx.waitUntil((async () => {
       try {

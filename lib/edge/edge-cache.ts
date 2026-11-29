@@ -6,7 +6,20 @@
 
 export const STORED_AT = 'x-hl-stored-at'
 const ORIGINAL_CC = 'x-hl-cache-control'
-export const KEEP_SECONDS = 60 * 60 * 24
+export const KEEP_SECONDS = 60 * 60 * 24 * 7
+
+// How long a stored copy is served as-is before one request refreshes it.
+// Traffic is light and spread over many data centres, so a short window meant
+// almost every visit re-rendered (in the background or not) and the median
+// request ran past the free plan's CPU limit. Every deploy starts a new cache
+// (the key carries the version), so pages built only from the code never need
+// refreshing; library pages pick up new sites within half an hour. Admins
+// skip the cache entirely, so they see their own changes at once.
+const DEPLOY_ONLY = /^\/(privacy|terms|refunds|changelog|submit|system|robots\.txt|api\/changelog)$/
+export function freshSeconds(kind: 'page' | 'api', path: string): number {
+  if (DEPLOY_ONLY.test(path)) return KEEP_SECONDS
+  return kind === 'page' ? 30 * 60 : 5 * 60
+}
 
 export function storedHeaders(original: Headers, now: number): Headers {
   const h = new Headers(original)
