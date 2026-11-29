@@ -14,6 +14,9 @@
 // while one request refreshes it in the background, so visitors almost never
 // wait on a render.
 //
+// Behind it, Workers KV shares rendered pages between data centres
+// (lib/edge/kv-pages.ts), so the first visitor in each country rarely waits.
+//
 // What never is: admin, cron, the preview proxy, forms, unsubscribe, Next's
 // client-navigation (RSC) requests, anything carrying the admin cookie, and any
 // response that sets a cookie or is not a 200.
@@ -30,7 +33,8 @@ import { matchOwnImage, imageHeaders } from './lib/edge/image-pass'
 import { httpsRedirect } from './lib/edge/https'
 import { botPath, countBot } from './lib/edge/bot-count'
 import { ingest } from './lib/beacon/ingest'
-import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders } from './lib/edge/edge-cache'
+import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders, type CacheState } from './lib/edge/edge-cache'
+import { kvEligible, kvKey, kvRead, kvWrite, type KV } from './lib/edge/kv-pages'
 
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void
@@ -39,6 +43,7 @@ interface Ctx {
 interface Env {
   CF_VERSION_METADATA?: { id?: string }
   DATABASE_URL?: string
+  PAGES?: KV
   DEV_BYPASS?: string
   CSP_ENFORCE?: string
   [key: string]: unknown
@@ -49,12 +54,12 @@ function shareEnv(env: Env, ...keys: string[]) {
   for (const k of keys) if (typeof env[k] === 'string' && !process.env[k]) process.env[k] = env[k] as string
 }
 
-async function store(cache: Cache, key: Request, res: Response): Promise<void> {
+async function store(cache: Cache, key: Request, res: Response, at = Date.now()): Promise<void> {
   if (res.status !== 200 || res.headers.has('set-cookie')) return
-  await cache.put(key, new Response(res.body, { status: 200, headers: storedHeaders(res.headers, Date.now()) }))
+  await cache.put(key, new Response(res.body, { status: 200, headers: storedHeaders(res.headers, at) }))
 }
 
-function forBrowser(res: Response, state: 'HIT' | 'STALE' | 'MISS'): Response {
+function forBrowser(res: Response, state: CacheState): Response {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: browserHeaders(res.headers, state) })
 }
 
@@ -159,22 +164,39 @@ async function handle(request: Request, env: Env, ctx: Ctx, url: URL): Promise<R
   let hit: Response | undefined
   try { hit = await cache.match(key) } catch { hit = undefined }
 
+  const fresh = freshSeconds(k, url.pathname)
   if (hit) {
     const age = (Date.now() - Number(hit.headers.get(STORED_AT) ?? 0)) / 1000
-    if (age <= freshSeconds(k, url.pathname)) return forBrowser(hit, 'HIT')
-    // Stale: answer now, refresh once in the background.
-    ctx.waitUntil((async () => {
-      try {
-        const fresh: Response = await origin(new Request(request), env, ctx, url)
-        await store(cache, key, fresh)
-      } catch { /* keep serving the stale copy */ }
-    })())
+    if (age <= fresh) return forBrowser(hit, 'HIT')
+  }
+
+  // Not here, or stale here: another data centre may already hold a newer copy.
+  const shared = kvEligible(k, url) ? kvKey(key.url) : null
+  const kept = shared ? await kvRead(env.PAGES, shared) : null
+  const keptFresh = kept != null && (Date.now() - kept.at) / 1000 <= fresh
+
+  // Render, then keep the result here and (when it is a page) in KV.
+  const render = async (): Promise<Response> => {
+    const res: Response = await origin(new Request(request), env, ctx, url)
+    if (res.status === 200 && !res.headers.has('set-cookie')) {
+      ctx.waitUntil(store(cache, key, res.clone()).catch(() => {}))
+      if (shared) ctx.waitUntil(kvWrite(env.PAGES, shared, res.clone()))
+    }
+    return res
+  }
+
+  if (kept && (keptFresh || !hit)) {
+    // A copy from KV: keep it here, and refresh both in the background if it is old.
+    ctx.waitUntil(store(cache, key, kept.res.clone(), kept.at).catch(() => {}))
+    if (!keptFresh) ctx.waitUntil(render().catch(() => {}))
+    return forBrowser(kept.res, 'SHARED')
+  }
+
+  if (hit) {
+    // Stale here and nothing newer in KV: answer now, refresh once in the background.
+    ctx.waitUntil(render().then(() => {}, () => { /* keep serving the stale copy */ }))
     return forBrowser(hit, 'STALE')
   }
 
-  const res: Response = await origin(request, env, ctx, url)
-  if (res.status === 200 && !res.headers.has('set-cookie')) {
-    ctx.waitUntil(store(cache, key, res.clone()).catch(() => {}))
-  }
-  return forBrowser(res, 'MISS')
+  return forBrowser(await render(), 'MISS')
 }

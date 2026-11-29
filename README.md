@@ -404,7 +404,8 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 - **Framework:** Next.js 16 App Router (React 19)
 - **Styling:** Tailwind CSS v4
 - **Animations:** motion (Framer Motion v11)
-- **Hosting:** Cloudflare Workers via OpenNext. `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads (fresh for 5 minutes for pages and 1 minute for APIs, then served stale while it refreshes)
+- **Hosting:** Cloudflare Workers via OpenNext. `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads. Pages built only from code stay fresh until the next deploy, library pages for 30 minutes and APIs for 5, then they are served stale while one request refreshes them. Behind that, Workers KV (`PAGES`, `lib/edge/kv-pages.ts`) shares rendered pages between data centres, so a page rendered once anywhere is served everywhere; writes past the free plan's 1,000 a day fail quietly
+- **Visit counter:** `/api/a` is answered in the Worker (`lib/beacon/ingest.ts`) without loading Next; speed numbers arrive as one batch per visit. Speed samples and crawler counts older than 200 days are pruned weekly by the re-check workflow (`scripts/prune-analytics.ts`)
 - **Database:** Neon PostgreSQL (serverless)
 - **Storage:** Vercel Blob (screenshots)
 - **Capture:** sites behind bot walls are captured by real Chrome on your own machine (`scripts/capture-walled.ts`) and uploaded
