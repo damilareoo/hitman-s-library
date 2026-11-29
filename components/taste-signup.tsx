@@ -9,6 +9,7 @@ import { CARD, BTN, FIELD, FIELD_INPUT } from '@/components/member-card'
 import { useState, useEffect } from 'react'
 import { track } from '@/lib/analytics'
 import { FadeImg } from '@/components/fade-img'
+import { markEmailDone, openedSites } from '@/lib/nudge'
 
 export interface Teaser { id: string; title: string; thumbnail: string | null }
 
@@ -18,7 +19,24 @@ export function TasteSignup({ latest }: { latest?: Teaser[] }) {
   // The invite sells with the goods: the three latest arrivals as a teaser
   // strip. They come in with the page (no fetch on open), so the strip is
   // there the moment the card opens; images fade into reserved boxes.
-  const teasers = (latest ?? []).slice(0, 3)
+  // Once someone has opened sites, the strip shows theirs instead: "sites
+  // like these" then means the ones they chose. Three of the latest opened,
+  // fetched once (an edge-cached read).
+  const [opened, setOpened] = useState<number[]>([])
+  const [mine, setMine] = useState<Teaser[]>([])
+  useEffect(() => {
+    const ids = openedSites().slice(-3).reverse()
+    setOpened(openedSites())
+    if (!ids.length) return
+    fetch(`/api/design/filter-advanced?ids=${ids.join(',')}&limit=3`)
+      .then(r => r.json())
+      .then((body: { designs?: { id: string | number; title: string; thumbnail_url?: string | null }[] }) => {
+        const byId = new Map((body.designs ?? []).map(d => [Number(d.id), d]))
+        setMine(ids.flatMap(id => { const d = byId.get(id); return d ? [{ id: String(d.id), title: d.title, thumbnail: d.thumbnail_url ?? null }] : [] }))
+      })
+      .catch(() => {})
+  }, [])
+  const teasers = (mine.length ? mine : latest ?? []).slice(0, 3)
   // Hearts write this key; the count gates Join and tunes the hint. Read on
   // mount and on storage events — no shared state needed for one number.
   const [favoriteCount, setFavoriteCount] = useState(0)
@@ -49,7 +67,9 @@ export function TasteSignup({ latest }: { latest?: Teaser[] }) {
     setState('sending')
     try {
       const raw = localStorage.getItem('hl:favorites')
-      const favoriteIds: number[] = raw ? JSON.parse(raw).map(Number).filter(Number.isFinite) : []
+      const hearted: number[] = raw ? JSON.parse(raw).map(Number).filter(Number.isFinite) : []
+      // Taste starts from what they hearted and what they opened.
+      const favoriteIds = [...new Set([...hearted, ...openedSites()])]
       const res = await fetch('/api/taste/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -59,6 +79,7 @@ export function TasteSignup({ latest }: { latest?: Teaser[] }) {
       if (!res.ok) setState({ error: data.error ?? 'That did not go through.' })
       else {
         track('digest_subscribed', { favorite_count: favoriteIds.length })
+        markEmailDone()
         setState('done')
         setEmail('')
       }
@@ -80,9 +101,11 @@ export function TasteSignup({ latest }: { latest?: Teaser[] }) {
       )}
       <p className={CARD.title}>Get sites like these weekly</p>
       <p className={CARD.body + ' mt-1'}>
-        {favoriteCount === 0
-          ? 'Five new arrivals matched to the library, every Monday.'
-          : `Five new arrivals matched to your ${favoriteCount} heart${favoriteCount === 1 ? '' : 's'}, every Monday.`}
+        {favoriteCount > 0
+          ? `Five new arrivals matched to your ${favoriteCount} heart${favoriteCount === 1 ? '' : 's'}, every Monday.`
+          : opened.length > 0
+            ? 'Five new arrivals like the sites you opened, every Monday.'
+            : 'Five new arrivals matched to the library, every Monday.'}
       </p>
       {state === 'done' ? (
         <p className={CARD.body + ' mt-3 text-ink'}>You&apos;re in. The first digest lands with the next additions.</p>
@@ -103,13 +126,13 @@ export function TasteSignup({ latest }: { latest?: Teaser[] }) {
             />
             <button
               onClick={submit}
-              disabled={state === 'sending' || favoriteCount === 0}
+              disabled={state === 'sending' || favoriteCount + opened.length === 0}
               className={BTN.inField}
             >
               {state === 'sending' ? 'Joining…' : 'Join'}
             </button>
           </div>
-          {favoriteCount === 0 && <p className={CARD.meta + ' mt-2'}>Heart a few sites first to tune it to your taste.</p>}
+          {favoriteCount + opened.length === 0 && <p className={CARD.meta + ' mt-2'}>Open or heart a few sites first to tune it to your taste.</p>}
           {typeof state === 'object' && <p className="mt-2 text-[12.5px] text-error-ink">{state.error}</p>}
         </>
       )}

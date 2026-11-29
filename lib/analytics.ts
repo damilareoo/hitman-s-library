@@ -7,6 +7,7 @@
 // instrumentation-client.ts initialises the same module instance on load.
 
 import { hit } from '@/lib/beacon/client'
+import { recordOpen } from '@/lib/nudge'
 
 type Props = Record<string, unknown>
 
@@ -19,6 +20,8 @@ const OWN_KIND: Record<string, string> = {
 
 export function track(event: string, props?: Props): void {
   if (typeof window === 'undefined') return
+  // Sites opened feed the email card's trigger and its starting taste (lib/nudge.ts).
+  if (event === 'design_opened') recordOpen(props?.source_id)
   // Our own counter first: it is first-party, so ad blockers leave it alone.
   hit(OWN_KIND[event] ?? event, {
     site: props?.source_id ?? props?.site_id,

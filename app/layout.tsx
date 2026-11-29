@@ -1,5 +1,6 @@
 import { WebVitals } from '@/components/web-vitals'
 import { NoWidows } from '@/components/no-widows'
+import { Nudges } from '@/components/nudge'
 import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { MotionProvider } from "@/components/motion-provider"
@@ -174,6 +175,7 @@ export default function RootLayout({
               <NoWidows />
               {children}
               <SignInSheet />
+              <Nudges />
             </SoundsProvider>
           </MotionProvider>
         </ThemeProvider>

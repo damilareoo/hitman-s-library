@@ -38,6 +38,7 @@ When you add a URL, the app:
 - **Color export** — Copy palette as CSS custom properties or Tailwind config snippet
 - **Admin CMS** — Passcode-protected admin at `/admin` to add, search, and delete sites; bulk duplicate removal
 - **Linkable views** — Kind, tag, search, sort, and the open site all live in the URL, so any view can be shared and the back button steps through history
+- **Nudges** — After about three screens of scrolling, the header opens one of its own cards: the Digest popover (strip of the sites you opened) or, for free users, a Pro card whose pixel mark is built from those sites' colours. One per visit, digest first, two-week snooze on close (`components/nudge.tsx`, `components/pro-nudge.tsx`, `lib/nudge.ts`). `?nudge=pro` or `?nudge=email` opens one for a preview
 
 ---
 

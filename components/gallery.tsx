@@ -12,6 +12,8 @@ import { getLenis } from '@/lib/smooth-scroll'
 import { SIMILAR_ENABLED } from '@/lib/drift'
 import { UNSORTED, displayKind } from '@/lib/categories'
 import { TasteSignup } from '@/components/taste-signup'
+import { ProNudge } from '@/components/pro-nudge'
+import { NUDGE_EVENT, nudgeState, snooze, takeNudge, type NudgeKind } from '@/lib/nudge'
 import { useCollections, deleteCollection } from '@/lib/collections'
 import { FAVORITES_EVENT } from '@/lib/account-client'
 import { AccountButton } from '@/components/account-button'
@@ -233,6 +235,9 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   const [searchInput, setSearchInput] = useState(search)
   const [browseOpen, setBrowseOpen] = useState(false)
   const [digestOpen, setDigestOpen] = useState(false)
+  const [proNudgeOpen, setProNudgeOpen] = useState(false)
+  // The digest popover opened by a nudge (components/nudge.tsx), not a click.
+  const digestByNudge = useRef(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const digestRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
@@ -245,6 +250,31 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     setBrowseOpen(true)
     url.searchParams.delete('browse')
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [])
+
+  // Nudges open the cards that already live in the header.
+  useEffect(() => {
+    const open = (kind: NudgeKind | null) => {
+      if (kind === 'email') { digestByNudge.current = true; setDigestOpen(true) }
+      if (kind === 'pro') setProNudgeOpen(true)
+    }
+    const onNudge = () => open(takeNudge())
+    open(takeNudge())
+    window.addEventListener(NUDGE_EVENT, onNudge)
+    return () => window.removeEventListener(NUDGE_EVENT, onNudge)
+  }, [])
+
+  // A nudged digest closed without a signup: ask again in two weeks.
+  useEffect(() => {
+    if (digestOpen || !digestByNudge.current) return
+    digestByNudge.current = false
+    if (!nudgeState().emailDone) { snooze('email'); track('nudge_dismissed', { surface: 'email' }) }
+  }, [digestOpen])
+
+  const closeProNudge = useCallback((how: 'dismissed' | 'clicked') => {
+    snooze('pro')
+    track(`nudge_${how}`, { surface: 'pro' })
+    setProNudgeOpen(false)
   }, [])
 
   // Dismiss the digest popover on outside click or Escape. One effect for
@@ -1237,6 +1267,10 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
             </div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {proNudgeOpen && <ProNudge key="pro-nudge" onClose={closeProNudge} />}
       </AnimatePresence>
 
       {/* Body — the 3-pane split waits for xl. Below it, phones and tablets
