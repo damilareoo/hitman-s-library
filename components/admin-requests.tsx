@@ -109,7 +109,7 @@ export function AdminRequests() {
               onClick={() => setTab(id)}
               aria-pressed={tab === id}
               className={
-                'px-2 py-0.5 rounded-[4px] text-meta border transition-colors ' +
+                'px-2 py-0.5 rounded-[5px] text-meta border transition-colors ' +
                 (tab === id
                   ? 'bg-muted text-ink border-edge-strong'
                   : 'text-ink-4 border-transparent hover:text-ink-2')
@@ -142,13 +142,13 @@ export function AdminRequests() {
             return (
               <li
                 key={row.id}
-                className="flex items-center gap-3 p-2 rounded-[4px] border border-edge bg-muted/30"
+                className="flex items-center gap-3 p-2 rounded-[5px] border border-edge bg-muted/30"
               >
                 {row.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={row.image} alt="" className="w-12 h-9 rounded-[3px] object-cover object-top border border-edge-faint shrink-0 bg-muted" />
+                  <img src={row.image} alt="" className="w-12 h-9 rounded-[5px] object-cover object-top border border-edge-faint shrink-0 bg-muted" />
                 ) : (
-                  <span className="w-12 h-9 rounded-[3px] border border-edge-faint shrink-0 bg-muted" />
+                  <span className="w-12 h-9 rounded-[5px] border border-edge-faint shrink-0 bg-muted" />
                 )}
 
                 <div className="min-w-0 flex-1">
@@ -180,7 +180,7 @@ export function AdminRequests() {
                   href={row.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-[4px] text-ink-4 hover:text-ink hover:bg-muted transition-colors"
+                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-[5px] text-ink-4 hover:text-ink hover:bg-muted transition-colors"
                   aria-label={`Open ${host}`}
                 >
                   <ArrowUpRight className="w-3.5 h-3.5" weight="bold" />
@@ -191,14 +191,14 @@ export function AdminRequests() {
                     <button
                       onClick={() => setStatus(row, 'dismissed')}
                       disabled={busy}
-                      className="h-7 px-2 rounded-[4px] border border-edge-strong text-meta text-ink-3 hover:text-ink disabled:opacity-40 transition-colors"
+                      className="h-7 px-2 rounded-[5px] border border-edge-strong text-meta text-ink-3 hover:text-ink disabled:opacity-40 transition-colors"
                     >
                       Pass
                     </button>
                     <button
                       onClick={() => approve(row)}
                       disabled={busy}
-                      className="h-7 px-2.5 inline-flex items-center gap-1 rounded-[4px] bg-foreground text-background text-meta font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
+                      className="h-7 px-2.5 inline-flex items-center gap-1 rounded-[5px] bg-foreground text-background text-meta font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
                     >
                       {busy ? <Spinner className="w-3 h-3 border-t-background" /> : <Check className="w-3 h-3" weight="bold" />}
                       {busy ? 'Extracting…' : 'Approve'}
@@ -210,7 +210,7 @@ export function AdminRequests() {
                   <button
                     onClick={() => setStatus(row, 'pending')}
                     disabled={busy}
-                    className="shrink-0 h-7 px-2 rounded-[4px] border border-edge-strong text-meta text-ink-3 hover:text-ink disabled:opacity-40 transition-colors"
+                    className="shrink-0 h-7 px-2 rounded-[5px] border border-edge-strong text-meta text-ink-3 hover:text-ink disabled:opacity-40 transition-colors"
                   >
                     Restore
                   </button>

@@ -177,14 +177,14 @@ export function HourGrid({ hours }: { hours: Analytics['hours'] }) {
         <div className="grid gap-[3px] min-w-[560px]" style={{ gridTemplateColumns: '32px repeat(24, minmax(0, 1fr))' }}>
           <span />
           {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="text-[10.5px] text-ink-4 tabular-nums leading-none pb-1.5">{h % 6 === 0 ? hourName(h).replace(' ', '').toLowerCase() : ''}</span>
+            <span key={h} className="text-[11px] text-ink-4 tabular-nums leading-none pb-1.5">{h % 6 === 0 ? hourName(h).replace(' ', '').toLowerCase() : ''}</span>
           ))}
           {grid.map((row, d) => (
             <div key={d} className="contents">
               <span className="text-[11px] text-ink-4 self-center">{DAYS[d]}</span>
               {row.map((v, h) => (
                 <span key={h} role="img" aria-label={`${DAYS[d]} ${hourName(h)}: ${plural(v, 'visitor')}`}
-                  className={`h-[22px] rounded-[4px] ${hover?.d === d && hover?.h === h ? 'outline outline-2 outline-offset-1 outline-foreground/50' : ''}`}
+                  className={`h-[22px] rounded-[5px] ${hover?.d === d && hover?.h === h ? 'outline outline-2 outline-offset-1 outline-foreground/50' : ''}`}
                   style={{ background: inkFor(v, max) }}
                   onPointerEnter={e => {
                     const box = (e.currentTarget.offsetParent as HTMLElement).getBoundingClientRect(), r = e.currentTarget.getBoundingClientRect()
@@ -244,7 +244,7 @@ export function SourceSparks({ a, onPick }: { a: Analytics; onPick: (source: str
           return (
             <li key={r.name}>
               <button type="button" onClick={() => onPick(r.name)} title="Filter the page to this"
-                className="group w-full flex items-center gap-3 h-10 px-2 rounded-[8px] hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-pro">
+                className="group w-full flex items-center gap-3 h-10 px-2 rounded-[10px] hover:bg-foreground/[0.04] focus-visible:outline-2 focus-visible:outline-pro">
                 <span className="w-[92px] shrink-0 truncate text-left text-[13px] text-ink-2">{r.name}</span>
                 <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="flex-1 h-7 text-foreground overflow-visible"
                   onPointerMove={e => { const b = e.currentTarget.getBoundingClientRect(); setHover(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - b.left) / b.width) * (n - 1))))) }}>

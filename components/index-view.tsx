@@ -58,7 +58,7 @@ function Thumb({ design }: { design: Design }) {
     setSrc(s => (design.fallback_thumbnail && s !== design.fallback_thumbnail ? design.fallback_thumbnail : null))
   }
   return (
-    <span className="relative w-12 h-[30px] shrink-0 overflow-hidden rounded-[4px] border border-edge-strong group-hover:border-foreground/25 transition-colors duration-[120ms]" style={{ background: design.colors[0] ?? undefined }}>
+    <span className="relative w-12 h-[30px] shrink-0 overflow-hidden rounded-[5px] border border-edge-strong group-hover:border-foreground/25 transition-colors duration-[120ms]" style={{ background: design.colors[0] ?? undefined }}>
       {src && (
         <Image
           src={src}
@@ -150,7 +150,7 @@ export function IndexView({ designs, total, selectedId, busy = false, onKind, on
           six column names stay quieter than the rows they label. */}
       <div
         role="row"
-        className={ROW + ' sticky top-[111px] z-10 bg-background py-2.5 border-b border-edge-strong text-micro !text-[10.5px] text-ink-4'}
+        className={ROW + ' sticky top-[111px] z-10 bg-background py-2.5 border-b border-edge-strong text-micro !text-[11px] text-ink-4'}
       >
         <span role="columnheader" className="@max-md:hidden">#</span>
         <span role="columnheader">Site</span>

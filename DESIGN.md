@@ -158,8 +158,12 @@ Use `tabular-nums` for counts that update.
 | Big number | 16px / 620 (stats), 26px / 640 (price) | One key value |
 
 **Rules.** At most 2–3 sizes in one card. Weight does the hierarchy before
-size does. Display and headings use `text-balance`; body uses `text-pretty`.
-Nothing under 11px; metadata floor is 12px.
+size does. Nothing under 11px; metadata floor is 12px.
+
+**No widows.** `body` sets `text-wrap: pretty` and headings `balance`
+(`app/globals.css`), so no utility is needed. `components/no-widows.tsx`
+covers what CSS can't: Firefox, hyphenated last words and a last word that is
+its own link. It joins the last two words once React has hydrated the block.
 
 ---
 

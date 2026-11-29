@@ -5,6 +5,7 @@ import { Suspense, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Brand } from '@/components/brand'
+import { BTN } from '@/components/member-card'
 import { track } from '@/lib/analytics'
 
 function UnsubscribeForm() {
@@ -50,7 +51,7 @@ function UnsubscribeForm() {
           <button
             onClick={confirm}
             disabled={state === 'sending' || !token}
-            className="h-9 px-4 rounded-[6px] bg-foreground text-background text-bodytext font-medium hover:opacity-90 disabled:opacity-40 transition-opacity"
+            className={BTN.primaryLg}
           >
             {state === 'sending' ? 'Leaving…' : 'Unsubscribe me'}
           </button>

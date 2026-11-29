@@ -88,7 +88,7 @@ export default function AnalyticsPage() {
         <div className="h-14 px-4 md:px-7 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <h1 className="text-titletext truncate">Hitman&apos;s Library</h1>
-            <span className="text-micro text-ink-3 border border-edge-strong px-1.5 py-0.5 rounded-[4px]">Analytics</span>
+            <span className="text-micro text-ink-3 border border-edge-strong px-1.5 py-0.5 rounded-[5px]">Analytics</span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             {state === 'ready' && <Live />}
@@ -112,7 +112,7 @@ export default function AnalyticsPage() {
                 <span className="text-ink-4">{DIM_LABEL[dim]}</span>
                 <span className="text-ink font-[560] max-w-[180px] truncate">{valueName(dim, v, data)}</span>
                 <button type="button" aria-label={`Remove ${DIM_LABEL[dim]} filter`} onClick={() => pick(dim, v)}
-                  className="w-6 h-6 grid place-items-center rounded-[7px] text-ink-4 hover:text-ink hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-pro">
+                  className="w-6 h-6 grid place-items-center rounded-[10px] text-ink-4 hover:text-ink hover:bg-foreground/[0.06] focus-visible:outline-2 focus-visible:outline-pro">
                   <X className="w-3 h-3" weight="bold" />
                 </button>
               </span>
@@ -208,7 +208,7 @@ function AddFilter({ a, onAdd }: { a: Analytics | null; onAdd: (dim: Dim, v: str
               <>
                 <div className="h-11 px-2 flex items-center gap-1 border-b border-edge">
                   <button type="button" aria-label="Back" onClick={() => { setDim(null); setQ('') }}
-                    className="w-8 h-8 grid place-items-center rounded-[8px] text-ink-4 hover:text-ink hover:bg-foreground/[0.05]"><ArrowLeft className="w-3.5 h-3.5" weight="bold" /></button>
+                    className="w-8 h-8 grid place-items-center rounded-[10px] text-ink-4 hover:text-ink hover:bg-foreground/[0.05]"><ArrowLeft className="w-3.5 h-3.5" weight="bold" /></button>
                   <MagnifyingGlass className="w-3.5 h-3.5 text-ink-4 shrink-0" weight="bold" />
                   <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder={`Find a ${DIM_LABEL[dim].toLowerCase()}`}
                     className="flex-1 min-w-0 h-8 px-1.5 bg-transparent text-[13px] outline-none placeholder:text-ink-4"

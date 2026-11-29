@@ -76,6 +76,6 @@ export const CARD = {
   title: 'text-[15px] font-[620] tracking-[-0.02em] leading-tight text-ink',
   pill: 'h-6 px-2 inline-flex items-center rounded-full border border-edge text-[11.5px] font-[600] text-ink-3',
   proPill: 'h-6 px-2 inline-flex items-center gap-1 rounded-full bg-[rgba(var(--pro-rgb),0.14)] text-[11.5px] font-[650] text-pro-ink',
-  kbd: 'h-5 min-w-5 px-1 inline-grid place-items-center rounded-[5px] bg-foreground/[0.07] text-[10.5px] font-[600] text-ink-3',
+  kbd: 'h-5 min-w-5 px-1 inline-grid place-items-center rounded-[5px] bg-foreground/[0.07] text-[11px] font-[600] text-ink-3',
   action: 'flex items-center gap-2 h-10 text-[13.5px] font-[600] tracking-[-0.01em] text-ink hover:bg-foreground/[0.04] active:bg-foreground/[0.07] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pro',
 }

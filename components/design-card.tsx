@@ -203,7 +203,7 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
               // Its hit area is the whole card, so scaling it would scale
               // nothing visible. The card border carries the press instead.
               data-no-press
-              className="text-left w-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 rounded-[2px] after:absolute after:inset-0 after:content-['']"
+              className="text-left w-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 rounded-[12px] after:absolute after:inset-0 after:content-['']"
             >
               {/* No `block` here — it and line-clamp-1 both set display, and
                   block won, so the clamp never applied and titles ran to 2+

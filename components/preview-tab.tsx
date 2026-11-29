@@ -243,7 +243,7 @@ export function PreviewTab({
             onClick={reload}
             aria-label="Reload preview"
             title="Reload preview"
-            className="w-7 h-7 flex-shrink-0 grid place-items-center rounded-[7px] text-ink-3 hover:text-ink hover:bg-foreground/[0.05] transition-colors"
+            className="w-7 h-7 flex-shrink-0 grid place-items-center rounded-[6px] text-ink-3 hover:text-ink hover:bg-foreground/[0.05] transition-colors"
           >
             <ArrowClockwise className={'w-3.5 h-3.5 ' + (loading ? 'animate-spin motion-reduce:animate-none' : '')} weight="bold" />
           </button>
@@ -256,7 +256,7 @@ export function PreviewTab({
           rel="noopener noreferrer"
           aria-label={`Open ${domain} in a new tab`}
           title={`Open ${domain}`}
-          className="w-7 h-7 flex-shrink-0 grid place-items-center rounded-[7px] text-ink-3 hover:text-ink hover:bg-foreground/[0.05] transition-colors"
+          className="w-7 h-7 flex-shrink-0 grid place-items-center rounded-[6px] text-ink-3 hover:text-ink hover:bg-foreground/[0.05] transition-colors"
         >
           <ArrowUpRight className="w-3.5 h-3.5" weight="bold" />
         </a>
