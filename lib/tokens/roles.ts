@@ -4,7 +4,7 @@
 // guessed: the largest light colour is the background, the darkest is the
 // text, the most chromatic is the accent. The rest are named by hue family
 // and a 50–950 lightness step, so a token says what it is (orange-300,
-// neutral-700). Shared by the style kit and the Pro contrast filter.
+// neutral-700). Shared by the AI tools' token files and the Pro contrast filter.
 import type { SiteColor } from '@/lib/read/site-detail'
 import { hexToOklch, formatOklch, type Oklch } from './color'
 

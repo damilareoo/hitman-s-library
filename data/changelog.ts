@@ -90,6 +90,7 @@ const changelog: ChangelogRelease[] = [
     items: [
       { type: 'improved', author: 'damilare', text: 'Pages are answered from the nearest cache far more often, so fewer slow first loads' },
       { type: 'improved', author: 'damilare', text: 'A page loaded once anywhere now loads quickly for visitors in every country' },
+      { type: 'fixed', author: 'damilare', text: 'The site description on search engines now lists what Pro really includes' },
     ],
   },
   {

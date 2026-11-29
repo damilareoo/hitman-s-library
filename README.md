@@ -164,7 +164,7 @@ HTML rather than being fetched after hydration.
 - The sitemap lists every site page; the crawlable index under the gallery links to
   them. Filtered views (`?q=`, `?category=`, `?tag=`, `?site=` with other params)
   stay `noindex`.
-- Every export (CSS, Tailwind, tokens.json, the style kit's DESIGN.md) carries one
+- Every export (CSS, Tailwind, tokens.json, and the files the AI tools get) carries one
   line naming the site it came from and its library page (`sourceComment`).
 - `app/robots.ts`, `app/sitemap.ts`, and `app/manifest.ts` generate their routes.
 - **The canonical host is the apex, `hitmanslibrary.xyz`.** `metadataBase`, the

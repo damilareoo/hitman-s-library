@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s | Hitman's Library",
   },
   description:
-    "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds unlimited style kits and deeper search.",
+    "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds search by palette and font, redesign alerts and the library in your AI tools.",
   keywords: [
     "design library",
     "design extraction",
@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     url: "/",
     title: "Hitman's Library",
     description:
-      "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds unlimited style kits and deeper search.",
+      "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds search by palette and font, redesign alerts and the library in your AI tools.",
     siteName: "Hitman's Library",
     // One image, not two. Link previews are rendered from a copy the platform
     // scraped and cached on its own servers, so there is no viewer and no
@@ -91,7 +91,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Hitman's Library",
     description:
-      "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds unlimited style kits and deeper search.",
+      "A curated library of the web's best-designed sites, with each one's colours, type and screenshots measured. Free to browse. Pro adds search by palette and font, redesign alerts and the library in your AI tools.",
     images: ["https://hitmanslibrary.xyz/og-2026-09.png"],
     creator: "@damilare_oo",
   },

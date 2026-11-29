@@ -11,7 +11,6 @@ import { COLLECTIONS_EVENT } from '@/lib/collections'
 
 export const FAVORITES_EVENT = 'hl:favorites-changed'
 export const SIGN_IN_EVENT = 'hl:sign-in'
-/** Fired after a style kit download, so the meter re-reads /api/me. */
 /** Fired when membership may have changed (e.g. after checkout): reload who is signed in. */
 export const ACCOUNT_EVENT = 'hl:account-changed'
 

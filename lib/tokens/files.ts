@@ -1,6 +1,6 @@
 // lib/tokens/files.ts
 //
-// The style kit's text files, built from database rows with plain templates:
+// A site's token files for the AI tools (app/api/mcp), built from database rows with plain templates:
 // no model, no network, so a kit costs nothing to make. Tokens are named for
 // what they are (background, text, accent, orange-300, neutral-700), values
 // are recomputed from hex so they're always clean, and DESIGN.md opens with
@@ -56,7 +56,7 @@ function designMd(site: SiteDetail, colors: NamedColor[], fonts: KitFont[]): str
   const out = [
     `# ${md(site.title)}`,
     '',
-    `A style kit from Hitman's Library, measured from ${site.url}. More sites like this: ${sitePageUrl(site.url)}`,
+    `Design tokens from Hitman's Library, measured from ${site.url}. More sites like this: ${sitePageUrl(site.url)}`,
     '',
     '## How to use this kit',
     '',
