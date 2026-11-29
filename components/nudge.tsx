@@ -8,8 +8,10 @@
 //   - email: the Digest popover, tuned to the sites they opened or hearted.
 //   - pro: the Pro card under the header's Pro word, its mark built from the
 //     colours of the sites they opened. Never for Pro members.
-// At most one per visit. The digest comes first for someone new; Pro on a
-// later visit or once the digest is settled. Dismissing snoozes a card for
+// Signed-in free members only: signed-out visitors get the join wall in the
+// grid instead (components/join-wall.tsx). At most one per visit. The digest
+// comes first for someone new; Pro on a later visit or once the digest is
+// settled. Dismissing snoozes a card for
 // two weeks. `?nudge=pro` or `?nudge=email` opens one at once, for previews.
 
 import { useEffect, useRef } from 'react'
@@ -51,6 +53,8 @@ export function Nudges() {
   useEffect(() => {
     if (account.status === 'loading' || !onGrid) return
     const decide = (): NudgeKind | null => {
+      // Signed-out visitors get the join wall in the grid instead (join-wall.tsx).
+      if (account.status === 'signed-out') return null
       const now = Date.now()
       const s = nudgeState()
       const taste = openedSites().length + hearts()
