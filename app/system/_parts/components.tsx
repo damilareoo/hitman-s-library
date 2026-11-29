@@ -169,7 +169,7 @@ export function CardSection() {
           [<C key="a">CARD.pad</C>, 'px 16', 'Body: one idea'],
           [<C key="a">CARD.foot</C>, 'h 44 · tint .025', 'Actions right with ml-auto; meta left'],
           [<C key="a">CARD.footBtn</C>, '32 · 13/500 · ink-3', 'Same as BTN.ghost; icon + label'],
-          [<C key="a">CARD.kbd</C>, '20 · radius 5 · 10.5/600', '↵, esc, counts'],
+          [<C key="a">CARD.kbd</C>, '20 · radius 5 · 11/600', '↵, esc, counts'],
           [<C key="a">CARD.pill</C>, '24 · full · 11.5/600', 'Neutral status'],
           [<C key="a">CARD.proPill</C>, 'amber 14% · amber ink', 'Pro, Active'],
         ]} />
@@ -437,8 +437,8 @@ export function ContentSection() {
           <span className="basis-full text-center text-meta text-ink-4">Colours wash across once, then rest. Nothing on hover.</span>
         </Specimen>
         <Specimen name="Refine button states" file="refine.tsx">
-          <span className="relative h-8 px-3 flex items-center gap-1.5 rounded-[10px] text-[13px] font-[500] border border-edge-strong text-ink-3"><SlidersHorizontal className={ICON.inline} weight="bold" />Refine<span className="text-[10.5px] font-[600] tracking-[0.06em] text-pro">PRO</span></span>
-          <span className="relative h-8 px-3 flex items-center gap-1.5 rounded-[10px] text-[13px] font-[500] bg-foreground text-background border border-foreground"><SlidersHorizontal className={ICON.inline} weight="bold" />Refine<span className="text-[10.5px] font-[600] tracking-[0.06em] text-background/70">PRO</span></span>
+          <span className="relative h-8 px-3 flex items-center gap-1.5 rounded-[10px] text-[13px] font-[500] border border-edge-strong text-ink-3"><SlidersHorizontal className={ICON.inline} weight="bold" />Refine<span className="text-[11px] font-[600] tracking-[0.06em] text-pro">PRO</span></span>
+          <span className="relative h-8 px-3 flex items-center gap-1.5 rounded-[10px] text-[13px] font-[500] bg-foreground text-background border border-foreground"><SlidersHorizontal className={ICON.inline} weight="bold" />Refine<span className="text-[11px] font-[600] tracking-[0.06em] text-background/70">PRO</span></span>
           <span className="relative w-8 h-8 grid place-items-center rounded-[10px] border border-edge-strong text-ink-3"><SlidersHorizontal className={ICON.inline} weight="bold" /><span className="absolute top-[5px] right-[5px] w-1.5 h-1.5 rounded-full bg-pro" /></span>
           <span className="basis-full text-center text-meta text-ink-4">Idle · active · phone (an amber dot stands in for PRO)</span>
         </Specimen>

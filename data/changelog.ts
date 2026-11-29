@@ -88,6 +88,9 @@ const changelog: ChangelogRelease[] = [
     date: '2026-11-29',
     title: 'Lighter Load',
     items: [
+      { type: 'fixed', author: 'damilare', text: 'No line of text ends on a single word, in any browser' },
+      { type: 'fixed', author: 'damilare', text: 'Small labels and key caps no longer drop below 11px' },
+      { type: 'improved', author: 'damilare', text: 'Corners and buttons follow one set of sizes across the site' },
       { type: 'improved', author: 'damilare', text: 'Pages are answered from the nearest cache far more often, so fewer slow first loads' },
       { type: 'improved', author: 'damilare', text: 'A page loaded once anywhere now loads quickly for visitors in every country' },
       { type: 'fixed', author: 'damilare', text: 'The site description on search engines now lists what Pro really includes' },
@@ -936,7 +939,7 @@ const changelog: ChangelogRelease[] = [
       { type: 'fixed', text: 'Created missing lib/node-utils module — all node components importing getStatusColor() were silently broken at runtime' },
       { type: 'fixed', text: 'Node components now use correct @xyflow/react v12 NodeProps generic — NodeProps<FlowNode<DataType>> instead of NodeProps<DataType>' },
       { type: 'fixed', text: 'fetch() timeout option removed — not part of RequestInit; replaced with AbortController signal for proper 8s timeout on URL extraction' },
-      { type: 'fixed', text: 'motion/react Variants type — spring transition type is now a string literal (as const) so it satisfies AnimationGeneratorType' },
+      { type: 'fixed', text: 'motion/react Variants type — AnimationGeneratorType now gets the spring transition type as a string literal (as const)' },
       { type: 'fixed', text: 'unknown → ReactNode errors in 6 node files — output conditions now use !! to guarantee boolean before &&' },
       { type: 'fixed', text: 'Missing CheckCircle import in excel-parser node' },
       { type: 'fixed', text: 'prompt-node onFocus handler accepts SyntheticEvent instead of MouseEvent' },
@@ -1014,7 +1017,7 @@ const changelog: ChangelogRelease[] = [
     items: [
       { type: 'new',      text: 'Element picker — hover any element to highlight it, click to copy directly to Figma' },
       { type: 'new',      text: 'Full-page Figma layers pre-loaded on tab open — copy is instant, no wait' },
-      { type: 'new',      text: 'HTML proxy — loads any site inside the panel regardless of X-Frame-Options restrictions' },
+      { type: 'new',      text: 'HTML proxy — loads any site inside the panel, even one whose X-Frame-Options would block it' },
       { type: 'new',      text: 'Live preview — embedded iframe replaces static screenshots entirely' },
       { type: 'new',      text: 'Figma tab — dedicated panel tab with auto-capture on first open' },
       { type: 'new',      text: 'Search input in header — search across all sites in real time' },

@@ -49,7 +49,7 @@ export function SortMenu<T extends string>({
               role="menuitemradio"
               aria-checked={o.value === value}
               onClick={() => { onChange(o.value); setOpen(false) }}
-              className="w-full h-9 px-2.5 flex items-center justify-between gap-3 rounded-[8px] text-[13.5px] font-[500] text-ink hover:bg-foreground/[0.045] focus-visible:bg-foreground/[0.045] outline-none transition-colors"
+              className="w-full h-9 px-2.5 flex items-center justify-between gap-3 rounded-[10px] text-[13.5px] font-[500] text-ink hover:bg-foreground/[0.045] focus-visible:bg-foreground/[0.045] outline-none transition-colors"
             >
               {o.label}
               {o.value === value && <Check className="w-3.5 h-3.5 text-ink-3" weight="bold" />}

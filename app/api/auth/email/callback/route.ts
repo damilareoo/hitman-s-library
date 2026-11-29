@@ -25,14 +25,14 @@ export async function GET(req: Request) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Sign in · Hitman's Library</title>
 <style>
-:root{color-scheme:light dark;--bg:#fff;--ink:#161615;--muted:#76746e;--line:#00000014}
-@media (prefers-color-scheme:dark){:root{--bg:#111110;--ink:#f2f1ec;--muted:#8b8983;--line:#ffffff1a}}
+:root{color-scheme:light dark;--bg:#fff;--hover:rgba(22,22,21,.04);--ink:#161615;--muted:#76746e;--line:#00000014}
+@media (prefers-color-scheme:dark){:root{--bg:#111110;--hover:rgba(242,241,236,.04);--ink:#f2f1ec;--muted:#8b8983;--line:#ffffff1a}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;padding:16px}
 .card{width:100%;max-width:380px;border:1px solid var(--line);border-radius:22px;overflow:hidden;text-align:center}
 .body{padding:36px 28px 24px}img{width:40px;height:40px;border-radius:9px}
 h1{margin:20px 0 0;font-size:21px;font-weight:620;letter-spacing:-.03em}p{margin:8px 0 0;color:var(--muted)}b{color:var(--ink);font-weight:600}
 button{all:unset;box-sizing:border-box;display:block;width:100%;height:52px;border-top:1px solid var(--line);font-weight:620;cursor:pointer;text-align:center}
-button:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}button:focus-visible{outline:2px solid #E8A04A;outline-offset:-2px}
+button:hover{background:var(--hover)}button:focus-visible{outline:2px solid #E8A04A;outline-offset:-2px}
 </style></head><body><form class="card" method="post">
 <div class="body"><img src="/icon-192.png" alt=""><h1>Sign in to Hitman's Library</h1><p>as <b>${esc(t.email)}</b></p></div>
 <input type="hidden" name="token" value="${token}"><button type="submit" autofocus>Continue</button>

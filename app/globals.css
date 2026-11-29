@@ -312,13 +312,19 @@ a[href] *,
   * {
     @apply border-border outline-ring/50;
   }
+  /* No widows, anywhere. text-wrap is inherited, so one rule on body reaches
+     every paragraph, caption, note and label; headings balance instead. In the
+     base layer, so a text-balance or text-nowrap utility still wins. Firefox
+     ignores pretty: components/no-widows.tsx covers it there. */
   body {
     @apply bg-background text-foreground;
+    text-wrap: pretty;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-sans);
     font-weight: 700;
     letter-spacing: -0.025em;
+    text-wrap: balance;
   }
 }
 

@@ -126,7 +126,7 @@ export function Panel<T extends string>({ tabs, tab, onTab, right, children, foo
               ? <span key={t.id} className="px-2 text-[12.5px] font-[560] text-ink">{t.label}</span>
               : (
                 <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} onClick={() => onTab(t.id)}
-                  className={`h-7 px-2 rounded-[8px] text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-pro ${tab === t.id ? 'font-[560] text-ink bg-foreground/[0.06]' : 'font-[500] text-ink-4 hover:text-ink'}`}>
+                  className={`h-7 px-2 rounded-[10px] text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-pro ${tab === t.id ? 'font-[560] text-ink bg-foreground/[0.06]' : 'font-[500] text-ink-4 hover:text-ink'}`}>
                   {t.label}
                 </button>
               )
@@ -182,7 +182,7 @@ export function RankList({ rows, empty, onPick, active, limit = 8, cols }: {
           return (
             <li key={r.key}>
               <Tag {...(onPick ? { type: 'button' as const, onClick: () => onPick(r.key), title: 'Filter the page to this' } : {})}
-                className={`group relative w-full flex items-center h-9 px-2 rounded-[8px] text-left text-[13px] ${onPick ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-pro' : ''}`}>
+                className={`group relative w-full flex items-center h-9 px-2 rounded-[10px] text-left text-[13px] ${onPick ? 'cursor-pointer focus-visible:outline-2 focus-visible:outline-pro' : ''}`}>
                 <span aria-hidden className={`absolute inset-y-[3px] left-0 rounded-[6px] transition-colors ${on ? 'bg-[rgba(var(--pro-rgb),0.22)]' : 'bg-foreground/[0.045] dark:bg-foreground/[0.06]'} ${onPick && !on ? 'group-hover:bg-foreground/[0.08] dark:group-hover:bg-foreground/[0.1]' : ''}`}
                   style={{ width: `${Math.max(1.5, (r.value / max) * 100)}%` }} />
                 <span className="relative flex-1 min-w-0 flex items-center gap-1.5 pr-3">
@@ -198,7 +198,7 @@ export function RankList({ rows, empty, onPick, active, limit = 8, cols }: {
       </ul>
       {rows.length > limit && (
         <button type="button" onClick={() => setAll(v => !v)}
-          className="mt-auto h-9 mx-2 mb-2 rounded-[8px] text-[12px] font-[500] text-ink-4 hover:text-ink hover:bg-foreground/[0.04] transition-colors focus-visible:outline-2 focus-visible:outline-pro">
+          className="mt-auto h-9 mx-2 mb-2 rounded-[10px] text-[12px] font-[500] text-ink-4 hover:text-ink hover:bg-foreground/[0.04] transition-colors focus-visible:outline-2 focus-visible:outline-pro">
           {all ? 'Show fewer' : `Show all ${rows.length}`}
         </button>
       )}

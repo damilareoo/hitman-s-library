@@ -71,7 +71,7 @@ export function SourcesPanel({ a, pick }: P) {
           cols={['Visitors', 'Share']}
           rows={a.sources.map(s => ({
             key: s.name,
-            label: <>{s.name}{s.isNew && <span className="ml-2 text-[10.5px] font-[600] text-pro-ink uppercase tracking-[0.08em]">New</span>}</>,
+            label: <>{s.name}{s.isNew && <span className="ml-2 text-[11px] font-[600] text-pro-ink uppercase tracking-[0.08em]">New</span>}</>,
             value: s.visitors, sub: share(s.visitors, total),
           }))}
           empty="No visits yet."
@@ -242,7 +242,7 @@ export function SpeedPanel({ a, pick }: P) {
           <div className="flex items-center justify-between h-11 px-2 border-b border-edge-faint">
             <div className="flex gap-0.5">
               {(['pages', 'devices'] as const).map(t => (
-                <button key={t} type="button" onClick={() => setTab(t)} className={`h-7 px-2 rounded-[8px] text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-pro ${tab === t ? 'font-[560] text-ink bg-foreground/[0.06]' : 'text-ink-4 hover:text-ink'}`}>
+                <button key={t} type="button" onClick={() => setTab(t)} className={`h-7 px-2 rounded-[10px] text-[12.5px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-pro ${tab === t ? 'font-[560] text-ink bg-foreground/[0.06]' : 'text-ink-4 hover:text-ink'}`}>
                   By {t === 'pages' ? 'page' : 'device'}
                 </button>
               ))}
@@ -267,7 +267,7 @@ export function SpeedPanel({ a, pick }: P) {
                   <tr key={r.path} className="group border-t border-edge-faint">
                     <td className="pl-2 h-9">
                       <button type="button" onClick={() => pick(tab === 'pages' ? 'path' : 'device', r.path)} title="Filter the page to this"
-                        className="max-w-[320px] truncate px-2 h-7 rounded-[8px] text-left text-ink-2 hover:bg-foreground/[0.05] focus-visible:outline-2 focus-visible:outline-pro">{r.path}</button>
+                        className="max-w-[320px] truncate px-2 h-7 rounded-[10px] text-left text-ink-2 hover:bg-foreground/[0.05] focus-visible:outline-2 focus-visible:outline-pro">{r.path}</button>
                     </td>
                     <td className="text-right text-ink"><StatusDot m="LCP" v={r.lcp} />{vitalText('LCP', r.lcp)}</td>
                     <td className="text-right text-ink"><StatusDot m="INP" v={r.inp} />{vitalText('INP', r.inp)}</td>

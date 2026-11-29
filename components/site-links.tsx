@@ -66,7 +66,7 @@ export function SiteLinks({ hidden = false }: SiteLinksProps) {
         <Link
           key={page.href}
           href={page.href}
-          className={(page.legal ? "max-sm:hidden " : "") + "relative text-meta text-ink-4 hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 rounded-[3px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
+          className={(page.legal ? "max-sm:hidden " : "") + "relative text-meta text-ink-4 hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 rounded-[5px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
         >
           {page.label}
         </Link>

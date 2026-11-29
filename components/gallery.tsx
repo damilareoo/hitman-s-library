@@ -108,8 +108,8 @@ function SkeletonCard() {
       <div className="aspect-[16/10] bg-muted" />
       <div className="px-3.5 pt-2.5 pb-3 flex flex-col gap-2 border-t border-edge-faint">
         <div className="space-y-1.5">
-          <div className="h-[13px] bg-muted rounded-[4px] w-3/4" />
-          <div className="h-[11px] bg-muted rounded-[4px] w-1/2" />
+          <div className="h-[13px] bg-muted rounded-[5px] w-3/4" />
+          <div className="h-[11px] bg-muted rounded-[5px] w-1/2" />
         </div>
         <div className="flex gap-[3px]">
           {[0, 1, 2, 3].map(i => <div key={i} className="w-4 h-4 rounded-full bg-muted" />)}

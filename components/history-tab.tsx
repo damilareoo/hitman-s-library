@@ -188,7 +188,7 @@ export function HistoryTab({ siteId }: { siteId: number }) {
           aria-label="Snapshots — left and right arrows move the comparison"
           tabIndex={0}
           onKeyDown={scrubKeyDown}
-          className="flex gap-2 overflow-x-auto pb-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 rounded-[4px]"
+          className="flex gap-2 overflow-x-auto pb-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 rounded-[6px]"
         >
           {snapshots.map(s => {
             const isA = s.id === aId
@@ -275,7 +275,7 @@ export function HistoryTab({ siteId }: { siteId: number }) {
                 { snap: snapB, label: 'B' },
               ].map(({ snap, label }) => (
                 <figure key={label} className="min-w-0">
-                  <div data-lenis-prevent className="rounded-[4px] overflow-hidden border border-edge bg-muted max-h-72 overflow-y-auto">
+                  <div data-lenis-prevent className="rounded-[6px] overflow-hidden border border-edge bg-muted max-h-72 overflow-y-auto">
                     {snap.screenshot_url ? (
                       <img src={snap.screenshot_url} alt={`${label} — ${formatDate(snap.captured_at)}`} loading="lazy" className="w-full object-top" />
                     ) : (

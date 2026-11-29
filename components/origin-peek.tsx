@@ -79,7 +79,7 @@ export function OriginPeek({ children, src, alt, caption }: OriginPeekProps) {
         aria-expanded={open}
         // Dotted rather than solid: a solid underline in running text reads as
         // a link, and this goes nowhere.
-        className="underline decoration-dotted decoration-from-font underline-offset-[3px] decoration-ink-4 hover:decoration-ink-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 rounded-[2px]"
+        className="underline decoration-dotted decoration-from-font underline-offset-[3px] decoration-ink-4 hover:decoration-ink-2 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30 rounded-[5px]"
       >
         {children}
       </button>

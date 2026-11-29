@@ -30,8 +30,8 @@ export function CompareSlider({ before, after, alt, ratio = '960 / 600' }: { bef
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={before} alt={`${alt}, before`} className="absolute inset-0 w-full h-full object-cover object-top" draggable={false}
         style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
-      <span className="absolute bottom-2 left-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[10.5px] font-[600] tracking-[0.04em] pointer-events-none">Before</span>
-      <span className="absolute bottom-2 right-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[10.5px] font-[600] tracking-[0.04em] pointer-events-none">After</span>
+      <span className="absolute bottom-2 left-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">Before</span>
+      <span className="absolute bottom-2 right-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">After</span>
       <div className="absolute inset-y-0 w-px bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.25)] pointer-events-none" style={{ left: `${at}%` }} />
       <button
         type="button"

@@ -165,12 +165,12 @@ function PasscodeGate({ onAuth }: { onAuth: () => void }) {
             onChange={e => { setValue(e.target.value); setError(null) }}
             onKeyDown={e => e.key === 'Enter' && submit()}
             autoFocus
-            className="flex-1 h-9 px-3 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3"
+            className="flex-1 h-9 px-3 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3"
           />
           <button
             onClick={submit}
             disabled={loading || !value.trim()}
-            className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[4px] disabled:opacity-40 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
+            className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[5px] disabled:opacity-40 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
           >
             {loading ? '···' : 'Enter →'}
           </button>
@@ -557,7 +557,7 @@ export default function AdminPage() {
         <div className="h-14 px-5 md:px-7 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <h1 className="text-titletext">Hitman's Library</h1>
-            <span className="text-micro text-ink-3 border border-edge-strong px-1.5 py-0.5 rounded-[4px]">
+            <span className="text-micro text-ink-3 border border-edge-strong px-1.5 py-0.5 rounded-[5px]">
               Admin
             </span>
           </div>
@@ -609,12 +609,12 @@ export default function AdminPage() {
                 onChange={e => setBulkInput(e.target.value)}
                 disabled={isRunningQueue}
                 rows={4}
-                className="w-full px-3 py-2 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3 disabled:opacity-60 resize-none"
+                className="w-full px-3 py-2 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3 disabled:opacity-60 resize-none"
               />
               <button
                 onClick={handleBulkSubmit}
                 disabled={isRunningQueue || !bulkInput.trim()}
-                className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[4px] disabled:opacity-40 hover:opacity-85 transition-opacity"
+                className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[5px] disabled:opacity-40 hover:opacity-85 transition-opacity"
               >
                 {isRunningQueue ? 'Processing…' : `Add ${bulkInput.split('\n').filter(u => u.trim()).length} URLs →`}
               </button>
@@ -624,7 +624,7 @@ export default function AdminPage() {
           {queue.length > 0 && (
             <div className="space-y-px">
               {queue.map((item, i) => (
-                <div key={i} className="flex items-center gap-3 py-1.5 px-2 rounded-[4px]">
+                <div key={i} className="flex items-center gap-3 py-1.5 px-2 rounded-[5px]">
                   <span className="shrink-0">
                     {item.status === 'pending' && <span className="w-1.5 h-1.5 rounded-full bg-ink-4 inline-block" />}
                     {item.status === 'processing' && <CircleNotch className="w-3 h-3 animate-spin text-ink-3" weight="bold" />}
@@ -655,13 +655,13 @@ export default function AdminPage() {
               onChange={e => { setLinkInput(e.target.value); setAddError(null) }}
               onKeyDown={e => e.key === 'Enter' && !isAdding && handleAdd()}
               disabled={isAdding}
-              className="flex-1 h-9 px-3 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3 disabled:opacity-60"
+              className="flex-1 h-9 px-3 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3 disabled:opacity-60"
             />
             <select
               value={overrideKind}
               onChange={e => setOverrideKind(e.target.value as Kind | '')}
               disabled={isAdding}
-              className="h-9 px-2 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors disabled:opacity-60 shrink-0"
+              className="h-9 px-2 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors disabled:opacity-60 shrink-0"
               aria-label="Kind for the site being added"
               title="Leave on Auto-file to let extraction file it"
             >
@@ -673,7 +673,7 @@ export default function AdminPage() {
             <button
               onClick={handleAdd}
               disabled={isAdding || !linkInput.trim()}
-              className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[4px] disabled:opacity-40 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
+              className="h-9 px-4 text-bodytext font-medium bg-foreground text-background rounded-[5px] disabled:opacity-40 hover:opacity-85 transition-opacity whitespace-nowrap shrink-0"
             >
               {isAdding ? '···' : 'Add →'}
             </button>
@@ -748,7 +748,7 @@ export default function AdminPage() {
               <button
                 onClick={handleFileUnsorted}
                 disabled={isFilingUnsorted}
-                className="h-8 px-3 text-meta border border-foreground/20 bg-foreground/[0.04] rounded-[4px] disabled:opacity-40 hover:bg-foreground/[0.08] hover:border-foreground/40 transition-colors flex items-center gap-1.5 whitespace-nowrap"
+                className="h-8 px-3 text-meta border border-foreground/20 bg-foreground/[0.04] rounded-[5px] disabled:opacity-40 hover:bg-foreground/[0.08] hover:border-foreground/40 transition-colors flex items-center gap-1.5 whitespace-nowrap"
               >
                 {isFilingUnsorted
                   ? <><CircleNotch className="w-3 h-3 animate-spin" weight="bold" /> Filing…</>
@@ -768,7 +768,7 @@ export default function AdminPage() {
             <button
               onClick={handleDeduplicate}
               disabled={isDeduping}
-              className="h-8 px-3 text-meta border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="h-8 px-3 text-meta border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               {isDeduping
                 ? <><CircleNotch className="w-3 h-3 animate-spin" weight="bold" /> Deduplicating…</>
@@ -778,7 +778,7 @@ export default function AdminPage() {
             <button
               onClick={handleBackfillData}
               disabled={isDataBackfilling}
-              className="h-8 px-3 text-meta border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="h-8 px-3 text-meta border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               {isDataBackfilling
                 ? <><CircleNotch className="w-3 h-3 animate-spin" weight="bold" /> {dataBackfillProgress?.done}/{dataBackfillProgress?.total}</>
@@ -788,7 +788,7 @@ export default function AdminPage() {
             <button
               onClick={handleBackfillPreviews}
               disabled={isPreviewBackfilling}
-              className="h-8 px-3 text-[12px] font-mono border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="h-8 px-3 text-[12px] font-mono border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               {isPreviewBackfilling
                 ? <><CircleNotch className="w-3 h-3 animate-spin" weight="bold" /> {previewBackfillProgress?.done}/{previewBackfillProgress?.total}</>
@@ -798,7 +798,7 @@ export default function AdminPage() {
             <button
               onClick={handleBackfillMobile}
               disabled={isBackfilling}
-              className="h-8 px-3 text-meta border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
+              className="h-8 px-3 text-meta border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors flex items-center gap-1.5 whitespace-nowrap"
             >
               {isBackfilling
                 ? <><CircleNotch className="w-3 h-3 animate-spin" weight="bold" /> {backfillProgress?.done}/{backfillProgress?.total}</>
@@ -814,7 +814,7 @@ export default function AdminPage() {
           <button
             onClick={() => setKindFilter('all')}
             aria-pressed={kindFilter === 'all'}
-            className={"h-7 px-2.5 text-meta rounded-[4px] border transition-colors whitespace-nowrap " + (
+            className={"h-7 px-2.5 text-meta rounded-[5px] border transition-colors whitespace-nowrap " + (
               kindFilter === 'all'
                 ? 'bg-foreground text-background border-foreground'
                 : 'border-edge-strong text-ink-3 hover:text-foreground hover:bg-muted'
@@ -830,7 +830,7 @@ export default function AdminPage() {
                 key={kind}
                 onClick={() => setKindFilter(kind)}
                 aria-pressed={active}
-                className={"h-7 px-2.5 text-meta rounded-[4px] border transition-colors whitespace-nowrap " + (
+                className={"h-7 px-2.5 text-meta rounded-[5px] border transition-colors whitespace-nowrap " + (
                   active
                     ? 'bg-foreground text-background border-foreground'
                     : 'border-edge-strong hover:text-foreground hover:bg-muted ' + (count === 0 ? 'text-ink-4' : 'text-ink-3')
@@ -844,7 +844,7 @@ export default function AdminPage() {
             <button
               onClick={() => setKindFilter(UNSORTED)}
               aria-pressed={kindFilter === UNSORTED}
-              className={"h-7 px-2.5 text-meta rounded-[4px] border transition-colors whitespace-nowrap " + (
+              className={"h-7 px-2.5 text-meta rounded-[5px] border transition-colors whitespace-nowrap " + (
                 kindFilter === UNSORTED
                   ? 'bg-amber-500 text-white border-amber-500'
                   : 'border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
@@ -864,7 +864,7 @@ export default function AdminPage() {
               placeholder="Search sites…"
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
-              className="w-full h-8 pl-8 pr-3 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3"
+              className="w-full h-8 pl-8 pr-3 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors placeholder:text-ink-3"
             />
           </div>
           <div className="flex items-center gap-1.5">
@@ -872,7 +872,7 @@ export default function AdminPage() {
             <select
               value={addedFilter}
               onChange={event => setAddedFilter(event.target.value as AddedFilter)}
-              className="h-8 px-2 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors"
+              className="h-8 px-2 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors"
               aria-label="Filter by date added"
             >
               {ADDED_FILTERS.map(filter => (
@@ -887,7 +887,7 @@ export default function AdminPage() {
             <select
               value={dateSort}
               onChange={event => setDateSort(event.target.value as DateSort)}
-              className="h-8 px-2 text-meta bg-muted border border-edge-strong rounded-[4px] outline-none focus:border-foreground/40 transition-colors"
+              className="h-8 px-2 text-meta bg-muted border border-edge-strong rounded-[5px] outline-none focus:border-foreground/40 transition-colors"
               aria-label="Sort by date added"
             >
               <option value="newest">Newest</option>
@@ -916,10 +916,10 @@ export default function AdminPage() {
                 layout
                 initial={addedId === site.id ? { opacity: 0, y: -8 } : false}
                 animate={{ opacity: 1, y: 0 }}
-                className={"group flex items-center gap-4 px-3 py-3 rounded-[4px] transition-colors " + (addedId === site.id ? 'bg-emerald-500/5 border border-emerald-500/20' : 'hover:bg-muted/40 border border-transparent')}
+                className={"group flex items-center gap-4 px-3 py-3 rounded-[5px] transition-colors " + (addedId === site.id ? 'bg-emerald-500/5 border border-emerald-500/20' : 'hover:bg-muted/40 border border-transparent')}
               >
                 {/* Thumbnail */}
-                <div className="w-12 h-8 rounded-[4px] bg-muted border border-edge overflow-hidden shrink-0">
+                <div className="w-12 h-8 rounded-[5px] bg-muted border border-edge overflow-hidden shrink-0">
                   {(site.thumbnail_url || site.screenshot_url) ? (
                     <img
                       src={site.thumbnail_url || site.screenshot_url}
@@ -944,7 +944,7 @@ export default function AdminPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={event => event.stopPropagation()}
-                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-ink-3 transition-colors hover:bg-muted hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-ink-3 transition-colors hover:bg-muted hover:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30"
                       aria-label={`Open live site for ${site.source_name}`}
                       title={`Open ${getDomain(site.source_url)}`}
                     >
@@ -954,7 +954,7 @@ export default function AdminPage() {
                       value={site.kind}
                       onChange={event => handleKindChange(site.id, event.target.value as Kind)}
                       disabled={savingKindId === site.id}
-                      className={"h-6 px-1.5 text-[10px] font-mono rounded-[4px] border outline-none transition-colors disabled:opacity-60 cursor-pointer " + (
+                      className={"h-6 px-1.5 text-[11px] font-mono rounded-[5px] border outline-none transition-colors disabled:opacity-60 cursor-pointer " + (
                         site.kind === UNSORTED
                           ? 'border-amber-500/50 text-amber-600 dark:text-amber-400 bg-amber-500/5'
                           : 'border-edge text-ink-3 bg-transparent hover:border-edge-strong hover:text-foreground'
@@ -992,7 +992,7 @@ export default function AdminPage() {
                 <button
                   onClick={() => handleDelete(site.id)}
                   disabled={deletingId === site.id}
-                  className="w-7 h-7 flex items-center justify-center rounded-[4px] border border-transparent opacity-0 group-hover:opacity-100 hover:border-destructive/40 hover:bg-destructive/5 text-ink-3 hover:text-destructive transition-[color,background-color,border-color,opacity] disabled:opacity-50 shrink-0"
+                  className="w-7 h-7 flex items-center justify-center rounded-[5px] border border-transparent opacity-0 group-hover:opacity-100 hover:border-destructive/40 hover:bg-destructive/5 text-ink-3 hover:text-destructive transition-[color,background-color,border-color,opacity] disabled:opacity-50 shrink-0"
                   title="Remove"
                 >
                   {deletingId === site.id
@@ -1010,7 +1010,7 @@ export default function AdminPage() {
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="h-8 px-3 text-meta border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors"
+              className="h-8 px-3 text-meta border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors"
             >
               ←
             </button>
@@ -1020,7 +1020,7 @@ export default function AdminPage() {
             <button
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="h-8 px-3 text-meta border border-edge-strong rounded-[4px] disabled:opacity-40 hover:bg-muted transition-colors"
+              className="h-8 px-3 text-meta border border-edge-strong rounded-[5px] disabled:opacity-40 hover:bg-muted transition-colors"
             >
               →
             </button>

@@ -56,7 +56,7 @@ function Monogram({ author }: { author: Author }) {
         'w-[18px] h-[18px] rounded-full border border-edge-strong bg-muted',
         // text-micro carries 0.08em of tracking, which on a single centred
         // glyph is half a letter of drift to the right. Set flat here.
-        'font-mono text-[9px] leading-none tracking-normal text-ink-2',
+        'font-mono text-[11px] leading-none tracking-normal text-ink-2',
       ].join(' ')}
     >
       <span aria-hidden="true">{AUTHORS[author].name.charAt(0)}</span>
