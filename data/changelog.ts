@@ -88,6 +88,7 @@ const changelog: ChangelogRelease[] = [
     date: '2026-11-29',
     title: 'Lighter Load',
     items: [
+      { type: 'improved', author: 'damilare', text: 'Closing the Pro card hides it for a day instead of two weeks' },
       { type: 'new', author: 'damilare', text: 'After five screens, signed-out visitors are invited to join free and keep their hearts' },
       { type: 'new', author: 'damilare', text: 'Free browsers get a Pro card built from the colours of sites they opened' },
       { type: 'improved', author: 'damilare', text: 'The digest can be tuned by the sites you opened, not only hearts' },

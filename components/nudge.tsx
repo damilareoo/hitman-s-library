@@ -11,8 +11,8 @@
 // Signed-in free members only: signed-out visitors get the join wall in the
 // grid instead (components/join-wall.tsx). At most one per visit. The digest
 // comes first for someone new; Pro on a later visit or once the digest is
-// settled. Dismissing snoozes a card for
-// two weeks. `?nudge=pro` or `?nudge=email` opens one at once, for previews.
+// settled. Closing the Pro card hides it for a day, the digest for two
+// weeks. `?nudge=pro` or `?nudge=email` opens one at once, for previews.
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
