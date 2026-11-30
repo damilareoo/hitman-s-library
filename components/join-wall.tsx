@@ -3,7 +3,7 @@
 // components/join-wall.tsx
 //
 // The soft wall at the end of a signed-out visitor's first five screens of
-// the grid. The grid fades into the page and a Membership card sits on the
+// the grid or index. It fades into the page and a Membership card sits on the
 // fade: the sites this visitor hearted or opened (else the ones they just
 // scrolled past) drop into a shelf and each gets a heart, which is what an
 // account keeps. "Keep browsing" lifts it for this visit; it returns on the
