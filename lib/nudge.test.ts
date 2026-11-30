@@ -35,13 +35,16 @@ describe('nudge memory', () => {
     expect(n.openedSites()).toHaveLength(20)
   })
 
-  test('snooze lasts two weeks; signing up settles the digest for good', () => {
+  test('Pro comes back after a day, the digest after two weeks; signing up settles the digest', () => {
     const before = Date.now()
     n.snooze('pro')
-    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS)
+    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.pro)
+    expect(n.nudgeState().proUntil).toBeLessThan(before + 2 * n.SNOOZE_MS.pro)
+    n.snooze('email')
+    expect(n.nudgeState().emailUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.email)
     n.markEmailDone()
     expect(n.nudgeState().emailDone).toBe(true)
-    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS)
+    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.pro)
   })
 
   test('one per visit', () => {

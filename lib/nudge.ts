@@ -11,7 +11,9 @@ const STATE = 'hl:nudge'
 const SHOWN = 'hl:nudge:visit'
 const MAX_OPENED = 20
 export const OPENED_EVENT = 'hl:site-opened'
-export const SNOOZE_MS = 14 * 24 * 60 * 60 * 1000
+const DAY = 24 * 60 * 60 * 1000
+/** How long a closed card stays away: Pro a day (we want people to try it), the digest two weeks. */
+export const SNOOZE_MS = { pro: DAY, email: 14 * DAY } as const
 
 export type NudgeKind = 'pro' | 'email'
 interface State {
@@ -66,7 +68,7 @@ function update(patch: Partial<State>) {
 }
 
 export function snooze(kind: NudgeKind) {
-  update(kind === 'pro' ? { proUntil: Date.now() + SNOOZE_MS } : { emailUntil: Date.now() + SNOOZE_MS })
+  update(kind === 'pro' ? { proUntil: Date.now() + SNOOZE_MS.pro } : { emailUntil: Date.now() + SNOOZE_MS.email })
 }
 
 export function markEmailDone() {
