@@ -39,8 +39,8 @@ import { Refine } from '@/components/refine'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { refineFromParams, refineToParams, refineApiQuery, refineActive, type RefineQuery } from '@/lib/search/refine-params'
 import { openSignIn, useAccount } from '@/lib/account-client'
-import { JoinWall, wallLifted, type ShelfSite } from '@/components/join-wall'
-import { openedSites } from '@/lib/nudge'
+import { JoinWall, visitStart, wallLifted, type ShelfSite } from '@/components/join-wall'
+import { openedSites, returning } from '@/lib/nudge'
 import { prefetchDetail } from '@/lib/detail-cache'
 import { track } from '@/lib/analytics'
 
@@ -353,10 +353,16 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   // is the grid height that ends at five screens, set once the grid is taller.
   const account = useAccount()
   // `?wall` shows it to anyone, for previews.
-  const [wallMode, setWallMode] = useState<'off' | 'on' | 'forced'>('off')
+  // First visit: soft (Keep browsing lifts it). A later visit: hard, it stays
+  // until they join. `?wall=hard` previews the hard one.
+  const [wallMode, setWallMode] = useState<'off' | 'on' | 'hard' | 'forced' | 'forced-hard'>('off')
   const [wallCap, setWallCap] = useState<number | null>(null)
   useEffect(() => {
-    setWallMode(new URLSearchParams(location.search).has('wall') ? 'forced' : wallLifted() ? 'off' : 'on')
+    const q = new URLSearchParams(location.search).get('wall')
+    if (q !== null) return setWallMode(q === 'hard' ? 'forced-hard' : 'forced')
+    // nudgeState() also records this browser's first visit.
+    if (returning(nudgeState(), visitStart())) return setWallMode('hard')
+    setWallMode(wallLifted() ? 'off' : 'on')
   }, [])
   const sentinelRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -698,7 +704,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   }, [updateParams])
 
   const wallEligible = !collectionName
-    && (wallMode === 'forced' || (wallMode === 'on' && account.status === 'signed-out'))
+    && (wallMode.startsWith('forced') || (wallMode !== 'off' && account.status === 'signed-out'))
   // Measure where five screens end; the grid or index table is clipped there
   // once it is taller. The wrapper is measured by its child, which keeps its
   // full height under the clip.
@@ -1570,7 +1576,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
             )}
             </div>
 
-            {wallCap != null && <JoinWall sites={wallShelf} onLift={() => setWallMode('off')} />}
+            {wallCap != null && <JoinWall sites={wallShelf} hard={wallMode === 'hard' || wallMode === 'forced-hard'} onLift={() => setWallMode('off')} />}
             <div ref={sentinelRef} className="h-1 mt-4" />
             {isLoadingMore && (
               <div className="flex justify-center py-6">

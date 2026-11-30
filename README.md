@@ -38,7 +38,7 @@ When you add a URL, the app:
 - **Color export** — Copy palette as CSS custom properties or Tailwind config snippet
 - **Admin CMS** — Passcode-protected admin at `/admin` to add, search, and delete sites; bulk duplicate removal
 - **Linkable views** — Kind, tag, search, sort, and the open site all live in the URL, so any view can be shared and the back button steps through history
-- **Join wall** — Signed-out visitors browse five screens of the home grid or index, then it fades under a free Membership card (their hearted or opened sites, "Keep what you love"). "Keep browsing" lifts it for the visit; `/site` pages and crawlers are never gated (`components/join-wall.tsx`). `?wall` shows it for a preview
+- **Join wall** — Signed-out visitors browse five screens of the home grid or index, then it fades under a free Membership card (their hearted or opened sites, "Keep what you love"). On a first visit "Keep browsing" lifts it for the visit; from the second visit on it stays until they join or sign in; `/site` pages and crawlers are never gated (`components/join-wall.tsx`). `?wall` (or `?wall=hard`) shows it for a preview
 - **Nudges** — For signed-in free members, after about three screens of scrolling, the header opens one of its own cards: the Digest popover (strip of the sites you opened) or, for free users, a Pro card whose pixel mark is built from those sites' colours. One per visit, digest first, closing hides Pro for a day and the digest for two weeks (`components/nudge.tsx`, `components/pro-nudge.tsx`, `lib/nudge.ts`). `?nudge=pro` or `?nudge=email` opens one for a preview
 
 ---
