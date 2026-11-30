@@ -38,7 +38,9 @@ import { useUrlParams } from '@/lib/use-url-params'
 import { Refine } from '@/components/refine'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { refineFromParams, refineToParams, refineApiQuery, refineActive, type RefineQuery } from '@/lib/search/refine-params'
-import { openSignIn } from '@/lib/account-client'
+import { openSignIn, useAccount } from '@/lib/account-client'
+import { JoinWall, wallLifted, type ShelfSite } from '@/components/join-wall'
+import { openedSites } from '@/lib/nudge'
 import { prefetchDetail } from '@/lib/detail-cache'
 import { track } from '@/lib/analytics'
 
@@ -346,6 +348,16 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
 
   const [minGridHeight, setMinGridHeight] = useState<number | null>(null)
   const gridRef = useRef<HTMLDivElement>(null)
+  // The join wall: signed-out visitors browse five screens of the grid, then
+  // it fades under a Membership card (components/join-wall.tsx). `wallCap`
+  // is the grid height that ends at five screens, set once the grid is taller.
+  const account = useAccount()
+  // `?wall` shows it to anyone, for previews.
+  const [wallMode, setWallMode] = useState<'off' | 'on' | 'forced'>('off')
+  const [wallCap, setWallCap] = useState<number | null>(null)
+  useEffect(() => {
+    setWallMode(new URLSearchParams(location.search).has('wall') ? 'forced' : wallLifted() ? 'off' : 'on')
+  }, [])
   const sentinelRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const isThemeTransitioning = useRef(false)
@@ -685,13 +697,38 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     updateParams(p => { p.delete('site'); p.delete('tab'); p.delete('collection'); p.delete('saved'); refineToParams(q, p) })
   }, [updateParams])
 
+  const wallEligible = view === 'grid' && !collectionName
+    && (wallMode === 'forced' || (wallMode === 'on' && account.status === 'signed-out'))
+  // Measure where five screens end; the grid is clipped there once it is taller.
+  useEffect(() => {
+    const grid = gridRef.current
+    if (!wallEligible || !grid) { setWallCap(null); return }
+    const measure = () => {
+      const cap = Math.round(5 * innerHeight - (grid.getBoundingClientRect().top + scrollY))
+      setWallCap(cap > 400 && grid.scrollHeight > cap ? cap : null)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(grid)
+    addEventListener('resize', measure)
+    return () => { ro.disconnect(); removeEventListener('resize', measure) }
+  }, [wallEligible, view])
+  const wallShelf = useMemo<ShelfSite[]>(() => {
+    if (wallCap == null) return []
+    const byId = new Map(designs.map(d => [Number(d.id), d]))
+    const mine = [...favorites, ...openedSites().slice().reverse()].map(id => byId.get(id)).filter(Boolean) as Design[]
+    const pick = [...new Map([...mine, ...designs].map(d => [d.id, d])).values()].slice(0, 4)
+    return pick.map(d => ({ id: String(d.id), title: d.title, thumbnail: d.thumbnail_url ?? null }))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wallCap != null])
+
   // Infinite scroll
   useEffect(() => {
     const sentinel = sentinelRef.current
     if (!sentinel) return
     const obs = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && pagination.hasMore && !isLoadingMore && !isRefetching && !showingSimilar.current && !showingCollection.current && !showingColor.current) {
+        if (entry.isIntersecting && wallCap == null && pagination.hasMore && !isLoadingMore && !isRefetching && !showingSimilar.current && !showingCollection.current && !showingColor.current) {
           setIsLoadingMore(true)
           loadDesigns(pagination.offset + LIMIT, true).finally(() => setIsLoadingMore(false))
         }
@@ -701,7 +738,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     obs.observe(sentinel)
     return () => obs.disconnect()
     // view: the sentinel moves between the grid and the index table.
-  }, [pagination.hasMore, pagination.offset, isLoadingMore, isRefetching, loadDesigns, view])
+  }, [pagination.hasMore, pagination.offset, isLoadingMore, isRefetching, loadDesigns, view, wallCap])
 
   /** Open the panel for an id we may not have a loaded card for. */
   const selectDesignById = useCallback((id: string) => {
@@ -1426,7 +1463,15 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               initial={false}
               animate="show"
               aria-busy={isRefetching || similarLoading}
-              style={minGridHeight ? { minHeight: minGridHeight } : undefined}
+              style={{
+                ...(minGridHeight ? { minHeight: minGridHeight } : null),
+                ...(wallCap != null ? {
+                  maxHeight: wallCap,
+                  overflow: 'hidden',
+                  // The last screen of cards fades into the page under the wall.
+                  maskImage: 'linear-gradient(to bottom, #000 calc(100% - 640px), rgba(0,0,0,0.35) calc(100% - 330px), transparent calc(100% - 150px))',
+                } : null),
+              }}
               ref={gridRef}
             >
               <AnimatePresence mode="sync">
@@ -1513,6 +1558,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
             </motion.div>
             )}
 
+            {view === 'grid' && wallCap != null && <JoinWall sites={wallShelf} onLift={() => setWallMode('off')} />}
             <div ref={sentinelRef} className="h-1 mt-4" />
             {isLoadingMore && (
               <div className="flex justify-center py-6">
