@@ -39,8 +39,8 @@ import { Refine } from '@/components/refine'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { refineFromParams, refineToParams, refineApiQuery, refineActive, type RefineQuery } from '@/lib/search/refine-params'
 import { openSignIn, useAccount } from '@/lib/account-client'
-import { JoinWall, wallLifted, type ShelfSite } from '@/components/join-wall'
-import { openedSites } from '@/lib/nudge'
+import { JoinWall, visitStart, wallLifted, type ShelfSite } from '@/components/join-wall'
+import { openedSites, returning } from '@/lib/nudge'
 import { prefetchDetail } from '@/lib/detail-cache'
 import { track } from '@/lib/analytics'
 
@@ -353,10 +353,16 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   // is the grid height that ends at five screens, set once the grid is taller.
   const account = useAccount()
   // `?wall` shows it to anyone, for previews.
-  const [wallMode, setWallMode] = useState<'off' | 'on' | 'forced'>('off')
+  // First visit: soft (Keep browsing lifts it). A later visit: hard, it stays
+  // until they join. `?wall=hard` previews the hard one.
+  const [wallMode, setWallMode] = useState<'off' | 'on' | 'hard' | 'forced' | 'forced-hard'>('off')
   const [wallCap, setWallCap] = useState<number | null>(null)
   useEffect(() => {
-    setWallMode(new URLSearchParams(location.search).has('wall') ? 'forced' : wallLifted() ? 'off' : 'on')
+    const q = new URLSearchParams(location.search).get('wall')
+    if (q !== null) return setWallMode(q === 'hard' ? 'forced-hard' : 'forced')
+    // nudgeState() also records this browser's first visit.
+    if (returning(nudgeState(), visitStart())) return setWallMode('hard')
+    setWallMode(wallLifted() ? 'off' : 'on')
   }, [])
   const sentinelRef = useRef<HTMLDivElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -697,19 +703,23 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     updateParams(p => { p.delete('site'); p.delete('tab'); p.delete('collection'); p.delete('saved'); refineToParams(q, p) })
   }, [updateParams])
 
-  const wallEligible = view === 'grid' && !collectionName
-    && (wallMode === 'forced' || (wallMode === 'on' && account.status === 'signed-out'))
-  // Measure where five screens end; the grid is clipped there once it is taller.
+  const wallEligible = !collectionName
+    && (wallMode.startsWith('forced') || (wallMode !== 'off' && account.status === 'signed-out'))
+  // Measure where five screens end; the grid or index table is clipped there
+  // once it is taller. The wrapper is measured by its child, which keeps its
+  // full height under the clip.
+  const wallRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const grid = gridRef.current
-    if (!wallEligible || !grid) { setWallCap(null); return }
+    const wrap = wallRef.current
+    const inner = wrap?.firstElementChild as HTMLElement | null
+    if (!wallEligible || !wrap || !inner) { setWallCap(null); return }
     const measure = () => {
-      const cap = Math.round(5 * innerHeight - (grid.getBoundingClientRect().top + scrollY))
-      setWallCap(cap > 400 && grid.scrollHeight > cap ? cap : null)
+      const cap = Math.round(5 * innerHeight - (wrap.getBoundingClientRect().top + scrollY))
+      setWallCap(cap > 400 && inner.offsetHeight > cap ? cap : null)
     }
     measure()
     const ro = new ResizeObserver(measure)
-    ro.observe(grid)
+    ro.observe(inner)
     addEventListener('resize', measure)
     return () => { ro.disconnect(); removeEventListener('resize', measure) }
   }, [wallEligible, view])
@@ -1445,6 +1455,19 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
 
                         {/* Height is held during a swap so the page doesn't collapse and
                 rebound between result sets. */}
+            <div
+              ref={wallRef}
+              // The join wall's clip: the last screen fades into the page under
+              // it. `clip`, not `hidden`, so the index's sticky header still
+              // sticks; the index fades over less, clear of that header.
+              style={wallCap != null ? {
+                maxHeight: wallCap,
+                overflow: 'clip',
+                maskImage: view === 'index'
+                  ? 'linear-gradient(to bottom, #000 calc(100% - 420px), rgba(0,0,0,0.35) calc(100% - 260px), transparent calc(100% - 150px))'
+                  : 'linear-gradient(to bottom, #000 calc(100% - 640px), rgba(0,0,0,0.35) calc(100% - 330px), transparent calc(100% - 150px))',
+              } : undefined}
+            >
             {view === 'index' ? (
               <IndexView
                 designs={designs}
@@ -1465,12 +1488,6 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               aria-busy={isRefetching || similarLoading}
               style={{
                 ...(minGridHeight ? { minHeight: minGridHeight } : null),
-                ...(wallCap != null ? {
-                  maxHeight: wallCap,
-                  overflow: 'hidden',
-                  // The last screen of cards fades into the page under the wall.
-                  maskImage: 'linear-gradient(to bottom, #000 calc(100% - 640px), rgba(0,0,0,0.35) calc(100% - 330px), transparent calc(100% - 150px))',
-                } : null),
               }}
               ref={gridRef}
             >
@@ -1557,8 +1574,9 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               </AnimatePresence>
             </motion.div>
             )}
+            </div>
 
-            {view === 'grid' && wallCap != null && <JoinWall sites={wallShelf} onLift={() => setWallMode('off')} />}
+            {wallCap != null && <JoinWall sites={wallShelf} hard={wallMode === 'hard' || wallMode === 'forced-hard'} onLift={() => setWallMode('off')} />}
             <div ref={sentinelRef} className="h-1 mt-4" />
             {isLoadingMore && (
               <div className="flex justify-center py-6">

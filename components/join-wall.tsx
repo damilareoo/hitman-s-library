@@ -3,11 +3,11 @@
 // components/join-wall.tsx
 //
 // The soft wall at the end of a signed-out visitor's first five screens of
-// the grid. The grid fades into the page and a Membership card sits on the
+// the grid or index. It fades into the page and a Membership card sits on the
 // fade: the sites this visitor hearted or opened (else the ones they just
 // scrolled past) drop into a shelf and each gets a heart, which is what an
-// account keeps. "Keep browsing" lifts it for this visit; it returns on the
-// next. gallery.tsx decides when, and clips the grid above it.
+// account keeps. On a first visit "Keep browsing" lifts it for the visit;
+// from the second visit on it stays until they join (or sign in). gallery.tsx decides when, and clips the grid above it.
 
 import { useEffect } from 'react'
 import { motion } from 'motion/react'
@@ -19,6 +19,7 @@ import { openSignIn } from '@/lib/account-client'
 import { track } from '@/lib/analytics'
 
 const LIFTED = 'hl:wall'
+const VISIT = 'hl:visit-start'
 
 export interface ShelfSite { id: string; title: string; thumbnail: string | null }
 
@@ -27,8 +28,22 @@ export function wallLifted(): boolean {
   try { return sessionStorage.getItem(LIFTED) === 'lifted' } catch { return false }
 }
 
-export function JoinWall({ sites, onLift }: { sites: ShelfSite[]; onLift: () => void }) {
-  useEffect(() => { track('wall_shown') }, [])
+/** When this visit (this tab's session) started; kept so a reload is the same visit. */
+export function visitStart(): number {
+  try {
+    const kept = Number(sessionStorage.getItem(VISIT))
+    if (kept > 0) return kept
+    const now = Date.now()
+    sessionStorage.setItem(VISIT, String(now))
+    return now
+  } catch {
+    return Date.now()
+  }
+}
+
+/** `hard`: a returning visitor; no way past it but joining or signing in. */
+export function JoinWall({ sites, hard, onLift }: { sites: ShelfSite[]; hard: boolean; onLift: () => void }) {
+  useEffect(() => { track('wall_shown', { hard }) }, [hard])
 
   const lift = () => {
     try { sessionStorage.setItem(LIFTED, 'lifted') } catch { /* blocked storage */ }
@@ -86,10 +101,12 @@ export function JoinWall({ sites, onLift }: { sites: ShelfSite[]; onLift: () => 
         </div>
 
         <div className={CARD.foot}>
-          <button type="button" onClick={lift} className={CARD.footBtn}>Keep browsing</button>
+          {hard
+            ? <button type="button" onClick={() => openSignIn('signin')} className={CARD.footBtn}>Sign in</button>
+            : <button type="button" onClick={lift} className={CARD.footBtn}>Keep browsing</button>}
           <button
             type="button"
-            onClick={() => { track('wall_clicked'); openSignIn('join') }}
+            onClick={() => { track('wall_clicked', { hard }); openSignIn('join') }}
             className={BTN.primary + ' ml-auto mr-1'}
           >
             Join free
