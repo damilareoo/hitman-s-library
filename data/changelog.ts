@@ -86,6 +86,13 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 const changelog: ChangelogRelease[] = [
   {
     date: '2026-12-07',
+    title: 'Quieter Home',
+    items: [
+      { type: 'improved', author: 'damilare', text: 'The New this week row is gone; the grid already shows the newest sites first' },
+    ],
+  },
+  {
+    date: '2026-12-07',
     title: 'Try Pro Free',
     items: [
       { type: 'new', author: 'damilare', text: 'Every account gets one free Refine search, with the full results' },
