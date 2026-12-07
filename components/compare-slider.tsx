@@ -7,7 +7,7 @@
 
 import { useCallback, useRef, useState } from 'react'
 
-export function CompareSlider({ before, after, alt, ratio = '960 / 600' }: { before: string; after: string; alt: string; ratio?: string }) {
+export function CompareSlider({ before, after, alt, ratio = '960 / 600', labels = ['Before', 'After'] }: { before: string; after: string; alt: string; ratio?: string; labels?: [string, string] }) {
   const [at, setAt] = useState(50)
   const frame = useRef<HTMLDivElement>(null)
 
@@ -26,12 +26,12 @@ export function CompareSlider({ before, after, alt, ratio = '960 / 600' }: { bef
       onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) moveTo(e.clientX) }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={after} alt={`${alt}, after`} className="absolute inset-0 w-full h-full object-cover object-top" draggable={false} />
+      <img src={after} alt={`${alt}, ${labels[1]}`} className="absolute inset-0 w-full h-full object-cover object-top" draggable={false} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={before} alt={`${alt}, before`} className="absolute inset-0 w-full h-full object-cover object-top" draggable={false}
+      <img src={before} alt={`${alt}, ${labels[0]}`} className="absolute inset-0 w-full h-full object-cover object-top" draggable={false}
         style={{ clipPath: `inset(0 ${100 - at}% 0 0)` }} />
-      <span className="absolute bottom-2 left-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">Before</span>
-      <span className="absolute bottom-2 right-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">After</span>
+      <span className="absolute bottom-2 left-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">{labels[0]}</span>
+      <span className="absolute bottom-2 right-2 h-5 px-1.5 inline-flex items-center rounded-full bg-black/60 text-white text-[11px] font-[600] tracking-[0.04em] pointer-events-none">{labels[1]}</span>
       <div className="absolute inset-y-0 w-px bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.25)] pointer-events-none" style={{ left: `${at}%` }} />
       <button
         type="button"

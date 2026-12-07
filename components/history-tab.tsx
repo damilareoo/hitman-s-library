@@ -1,14 +1,14 @@
 // components/history-tab.tsx
-// Per-site time travel: a dated timeline of every look, the chosen look and
-// the one before it in one before/after slider, and a What changed card
-// (colours removed and added, each type role before and after).
+// Per-site time travel: the old and new look of a site in one drag slider,
+// stepped one look at a time, with a quiet line on what changed.
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { CaretLeft, CaretRight } from '@phosphor-icons/react'
 import { CompareSlider } from './compare-slider'
 import { TabEmptyState } from './tab-empty-state'
 import { Spinner } from './ui/spinner'
-import { BTN, CARD } from './member-card'
+import { BTN, CARD, ICON } from './member-card'
 import { useAccount, openSignIn, noteTry } from '@/lib/account-client'
 import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
 
@@ -104,27 +104,6 @@ export function HistoryTab({ siteId }: { siteId: number }) {
     setAId(idx > 0 ? snapshots[idx - 1].id : null)
   }, [snapshots])
 
-  // Keep the After stop in view; no smooth scroll, arrow keys move it often.
-  const track = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = track.current?.querySelector<HTMLElement>(`[data-stop="${bId}"]`)
-    el?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [bId, snapshots])
-
-  function scrubKeyDown(e: React.KeyboardEvent) {
-    if (!snapshots || snapshots.length < 2) return
-    const idx = snapshots.findIndex(s => s.id === bId)
-    const to = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? Math.min(idx + 1, snapshots.length - 1)
-      : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? Math.max(idx - 1, 0)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? snapshots.length - 1
-      : null
-    if (to == null) return
-    e.preventDefault()
-    selectB(snapshots[to].id)
-    track.current?.querySelector<HTMLElement>(`[data-stop="${snapshots[to].id}"]`)?.focus()
-  }
-
   if (snapshots === null) {
     return (
       <div className="flex items-center justify-center flex-1">
@@ -174,8 +153,13 @@ export function HistoryTab({ siteId }: { siteId: number }) {
 
   const snapA = snapshots.find(s => s.id === aId) ?? null
   const snapB = snapshots.find(s => s.id === bId) ?? null
-  const anyRedesign = snapshots.some(s => s.redesigned_vs_previous)
-  const labels = stopLabels(snapshots)
+  const idx = snapshots.findIndex(s => s.id === bId)
+  // Step through looks; the oldest has nothing before it, so stop one short.
+  const step = (by: number) => {
+    const to = Math.min(Math.max(idx + by, 1), snapshots.length - 1)
+    if (to !== idx) selectB(snapshots[to].id)
+  }
+  const stepBtn = BTN.icon + ' !w-7 !h-7 disabled:opacity-30 disabled:pointer-events-none relative after:absolute after:inset-[-8px] after:content-[\'\']'
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
@@ -185,207 +169,84 @@ export function HistoryTab({ siteId }: { siteId: number }) {
         </p>
       )}
 
-      {/* Timeline: one stop per look, oldest on the left. A stop becomes
-          After; Before is always the look just before it. */}
-      <div className="shrink-0 border-b border-edge pt-3 pb-1">
-        <div className={CARD.pad + ' flex items-center justify-between gap-3 mb-1'}>
-          <span className={CARD.label}>{snapshots.length} looks</span>
-          {anyRedesign && (
-            <span className={CARD.meta + ' inline-flex items-center gap-1.5'}>
-              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-ink-3" />Redesign
-            </span>
+      {/* Same strip as the Colors and Type tabs. */}
+      <div className="sticky top-0 z-10 bg-background px-4 pt-3 pb-1 h-10 flex items-center justify-between gap-2 shrink-0">
+        <span className="text-[12px] font-[500] text-ink-3">Looks on record <span className="text-ink-4 tabular-nums">{snapshots.length}</span></span>
+        <span className="flex items-center gap-0.5 -mr-1.5">
+          <button type="button" onClick={() => step(-1)} disabled={idx <= 1} aria-label="Earlier look" className={stepBtn}>
+            <CaretLeft weight="bold" className={ICON.inline} />
+          </button>
+          <span className="text-[12px] text-ink-4 tabular-nums min-w-[44px] text-center" aria-live="polite">
+            {idx + 1} of {snapshots.length}
+          </span>
+          <button type="button" onClick={() => step(1)} disabled={idx >= snapshots.length - 1} aria-label="Later look" className={stepBtn}>
+            <CaretRight weight="bold" className={ICON.inline} />
+          </button>
+        </span>
+      </div>
+
+      {snapA && snapB ? (
+        <div className="px-3 pt-2 pb-6">
+          {snapA.screenshot_url && snapB.screenshot_url ? (
+            <CompareSlider
+              key={`${snapA.id}-${snapB.id}`}
+              before={snapA.screenshot_url}
+              after={snapB.screenshot_url}
+              labels={[`Old · ${formatDate(snapA.captured_at)}`, `New · ${formatDate(snapB.captured_at)}`]}
+              alt="This site"
+              ratio="3 / 4"
+            />
+          ) : (
+            <p className="text-meta text-ink-4 py-10 text-center">No capture for one of these dates.</p>
           )}
-        </div>
-        <div
-          ref={track}
-          role="radiogroup"
-          aria-label="Pick a date to compare with the one before it"
-          onKeyDown={scrubKeyDown}
-          className="overflow-x-auto no-scrollbar px-2"
-        >
-          <div className="relative flex w-max">
-          {/* The rail, drawn through the centre of the stops. */}
-          <span aria-hidden="true" className="absolute left-[38px] right-[38px] top-[18px] h-px bg-edge" />
-          {snapshots.map((s, i) => {
-            const after = s.id === bId
-            const before = s.id === aId
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={after}
-                tabIndex={after ? 0 : -1}
-                data-stop={s.id}
-                onClick={() => selectB(s.id)}
-                aria-label={`${formatDate(s.captured_at)}${s.redesigned_vs_previous ? ', redesigned' : ''}${before ? ', before' : ''}`}
-                title={formatDate(s.captured_at)}
-                className="relative shrink-0 w-[76px] h-14 flex flex-col items-center gap-1.5 pt-[13px] rounded-[10px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-pro group"
-              >
-                <span
-                  aria-hidden="true"
-                  className={[
-                    'relative w-[11px] h-[11px] rounded-full border-2 transition-colors',
-                    after ? 'bg-foreground border-foreground'
-                      : before ? 'bg-background border-foreground'
-                      : 'bg-background border-foreground/25 group-hover:border-foreground/50',
-                  ].join(' ')}
-                >
-                  {s.redesigned_vs_previous && i > 0 && (
-                    <span className="absolute -top-[7px] left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-ink-3" />
-                  )}
-                </span>
-                <span className={[
-                  'flex flex-col items-center gap-1 text-[12px] leading-none tabular-nums whitespace-nowrap',
-                  after || before ? 'text-ink font-[500]' : 'text-ink-4 group-hover:text-ink-3',
-                ].join(' ')}>
-                  <span>{labels[i].day}</span>
-                  {labels[i].time && <span className="text-ink-4 font-[400]">{labels[i].time}</span>}
-                </span>
-              </button>
-            )
-          })}
+          <div aria-busy={pairLoading} className="px-1 pt-3 transition-opacity duration-[var(--dur-2)] aria-busy:opacity-55">
+            {pair && <Changes pair={pair} />}
           </div>
         </div>
-      </div>
-
-      {/* Comparison */}
-      {!snapB ? (
-        <p className="text-meta text-ink-4 p-4">Pick a date to compare.</p>
-      ) : !snapA ? (
-        <div className="flex flex-col gap-2 p-4">
-          <Capture snap={snapB} />
-          <p className={CARD.meta}>The first look on record. Pick a later date to see what changed.</p>
-        </div>
-      ) : pairLoading && !pair ? (
-        <div className="flex items-center justify-center flex-1 py-10">
-          <Spinner />
-        </div>
       ) : (
-        <div
-          aria-busy={pairLoading}
-          className="flex flex-col gap-4 p-4 transition-opacity duration-[var(--dur-2)] aria-busy:opacity-55"
-        >
-          <section aria-label="Screenshots">
-            {snapA.screenshot_url && snapB.screenshot_url ? (
-              <CompareSlider
-                key={`${snapA.id}-${snapB.id}`}
-                before={snapA.screenshot_url}
-                after={snapB.screenshot_url}
-                alt={`This site on ${formatDate(snapA.captured_at)} and ${formatDate(snapB.captured_at)}`}
-                ratio="16 / 11"
-              />
-            ) : (
-              <Capture snap={snapB.screenshot_url ? snapB : snapA} />
-            )}
-            <div className={CARD.meta + ' flex justify-between gap-3 mt-2 tabular-nums'}>
-              <span>Before · {formatDate(snapA.captured_at)}</span>
-              <span>After · {formatDate(snapB.captured_at)}</span>
-            </div>
-          </section>
-
-          {pair && <WhatChanged pair={pair} siteId={siteId} />}
-        </div>
+        <p className="text-meta text-ink-4 p-4">Pick a look to compare.</p>
       )}
     </div>
   )
 }
 
-/** Stop labels: the day, and the time under it when two looks share a day. */
-function stopLabels(snaps: HistorySnapshot[]): Array<{ day: string; time: string | null }> {
-  const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  const days = snaps.map(s => day(s.captured_at))
-  const anyShared = days.some((d, i) => days.indexOf(d) !== i)
-  return snaps.map((s, i) => ({
-    day: days[i],
-    time: anyShared ? new Date(s.captured_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null,
-  }))
-}
-
-/** One capture in the slider's frame, for when there is nothing to compare it with. */
-function Capture({ snap }: { snap: HistorySnapshot }) {
+/** One or two quiet lines: what moved between the two looks, or that nothing did. */
+function Changes({ pair }: { pair: PairDiff }) {
+  const fonts = pair.typoChanges.filter(t => t.familyChanged)
+  const colours = pair.appeared.length + pair.vanished.length > 0
+  if (!colours && !fonts.length) {
+    return <p className="text-[12.5px] text-ink-4">Same colours and fonts as the look before.</p>
+  }
   return (
-    <div className="relative w-full overflow-hidden rounded-[10px] border border-edge bg-muted" style={{ aspectRatio: '16 / 11' }}>
-      {snap.screenshot_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={snap.screenshot_url} alt={`This site on ${formatDate(snap.captured_at)}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover object-top" />
-      ) : (
-        <span className="absolute inset-0 grid place-items-center text-meta text-ink-4">No capture for this date</span>
+    <div className="flex flex-col gap-2 text-[12.5px] text-ink-3">
+      {colours && (
+        <p className="flex flex-wrap items-center gap-1.5">
+          <span className="text-ink-4 mr-1">Colours</span>
+          <span className="sr-only">from {pair.vanished.map(c => c.hex).join(', ') || 'none'} to {pair.appeared.map(c => c.hex).join(', ') || 'none'}</span>
+          {pair.vanished.map(c => <Swatch key={'v' + c.hex} hex={c.hex} old />)}
+          <span aria-hidden="true" className="text-ink-4 px-0.5">→</span>
+          {pair.appeared.map(c => <Swatch key={'a' + c.hex} hex={c.hex} />)}
+        </p>
       )}
+      {fonts.map(t => (
+        <p key={t.role}>
+          <span className="text-ink-4 mr-1 capitalize">{t.role}</span>{' '}
+          <span className="text-ink-4">{t.beforeFamily ?? 'None'}</span>
+          <span aria-hidden="true" className="text-ink-4"> → </span><span className="sr-only"> to </span>
+          <span className="text-ink">{t.afterFamily ?? 'None'}</span>
+        </p>
+      ))}
     </div>
   )
 }
 
-function Dot({ hex, gone }: { hex: string; gone?: boolean }) {
+function Swatch({ hex, old }: { hex: string; old?: boolean }) {
   return (
     <span
+      aria-hidden="true"
       title={hex}
-      className={'relative w-4 h-4 rounded-full border border-black/[0.06] dark:border-white/[0.22] shrink-0' + (gone ? ' opacity-45' : '')}
+      className={'w-3.5 h-3.5 rounded-full border border-black/[0.06] dark:border-white/[0.22] shrink-0' + (old ? ' opacity-40' : '')}
       style={{ backgroundColor: hex }}
-    >
-      {gone && <span aria-hidden="true" className="absolute left-1/2 top-[-2px] bottom-[-2px] w-px -translate-x-1/2 rotate-45 bg-foreground" />}
-    </span>
-  )
-}
-
-/** The card: colours, then one line per type role, before → after. */
-function WhatChanged({ pair, siteId }: { pair: PairDiff; siteId: number }) {
-  const coloursSame = pair.appeared.length === 0 && pair.vanished.length === 0
-  return (
-    <section aria-label="What changed" className={CARD.shell}>
-      <div className={CARD.head}>
-        <span>What changed</span>
-        {pair.redesigned && <span className={CARD.pill}>Redesign</span>}
-      </div>
-      <dl className={CARD.pad + ' py-3 grid grid-cols-[72px_1fr] gap-x-3 gap-y-2.5 items-center text-[13.5px] leading-[1.35]'}>
-        <dt className={CARD.meta}>Colours</dt>
-        <dd className="min-w-0">
-          {coloursSame ? (
-            <span className="text-ink-4">Unchanged</span>
-          ) : (
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className="sr-only">Removed {pair.vanished.map(c => c.hex).join(', ') || 'none'}. Added {pair.appeared.map(c => c.hex).join(', ') || 'none'}.</span>
-              {pair.vanished.map(c => <Dot key={'v' + c.hex} hex={c.hex} gone />)}
-              {pair.vanished.length > 0 && pair.appeared.length > 0 && <span aria-hidden="true" className="text-ink-4 px-0.5">→</span>}
-              {pair.appeared.map(c => <Dot key={'a' + c.hex} hex={c.hex} />)}
-            </span>
-          )}
-        </dd>
-        {pair.typoChanges.length === 0 ? (
-          <>
-            <dt className={CARD.meta}>Type</dt>
-            <dd className="text-ink-4">Not recorded</dd>
-          </>
-        ) : pair.typoChanges.map(t => {
-          const changed = t.familyChanged || t.weightChanged
-          return (
-            <Row key={t.role} label={t.role}>
-              {changed ? (
-                <span className="block">
-                  <span className="text-ink-4">{t.beforeFamily ?? 'None'}{t.weightChanged && t.beforeWeight != null ? ` ${t.beforeWeight}` : ''}</span>
-                  <span aria-hidden="true" className="text-ink-4"> → </span>
-                  <span className="sr-only"> to </span>
-                  <span className="text-ink">{t.afterFamily ?? 'None'}{t.weightChanged && t.afterWeight != null ? ` ${t.afterWeight}` : ''}</span>
-                </span>
-              ) : (
-                <span className="block text-ink">{t.afterFamily ?? t.beforeFamily ?? 'None'}<span className="text-ink-4">, unchanged</span></span>
-              )}
-            </Row>
-          )
-        })}
-      </dl>
-      <div className={CARD.foot}>
-        <a href={`/changelog?site=${siteId}`} className={CARD.footBtn + ' ml-auto'}>Open in changelog</a>
-      </div>
-    </section>
-  )
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className={CARD.meta + ' capitalize'}>{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </>
+    />
   )
 }
