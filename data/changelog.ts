@@ -89,6 +89,8 @@ const changelog: ChangelogRelease[] = [
     title: 'Quieter Home',
     items: [
       { type: 'improved', author: 'damilare', text: 'The New this week row is gone; the grid already shows the newest sites first' },
+      { type: 'improved', author: 'damilare', text: 'History compares two looks with one drag, picked from a dated timeline' },
+      { type: 'improved', author: 'damilare', text: 'One What changed card lists the colours and type that moved between looks' },
     ],
   },
   {
