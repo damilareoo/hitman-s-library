@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { claimTry, proAccess } from './tries'
+import { claimTry, proAccess, triesFor } from './tries'
 
 // A stand-in for Neon's tagged template: one row per (user, feature).
 function fakeSql() {
@@ -7,7 +7,7 @@ function fakeSql() {
   const sql = (async (strings: TemplateStringsArray, ...v: unknown[]) => {
     const q = strings.join('?')
     const key = `${v[0]}:${v[1]}`
-    if (q.startsWith('\n    INSERT')) {
+    if (q.includes('INSERT INTO pro_tries')) {
       if (rows.has(key)) return []
       rows.set(key, String(v[2]))
       return [{ subject: v[2] }]
@@ -41,5 +41,15 @@ describe('proAccess', () => {
   test('free account: try, then locked', async () => {
     expect(await proAccess('u', 'refine', 'q', { isPro: async () => false, claim: async () => true })).toBe('try')
     expect(await proAccess('u', 'refine', 'q', { isPro: async () => false, claim: async () => false })).toBe('locked')
+  })
+})
+
+describe('without the table (migration not applied)', () => {
+  const broken = (async () => { throw new Error('relation "pro_tries" does not exist') }) as unknown as Parameters<typeof claimTry>[0]
+  test('a try fails closed: locked, never an error', async () => {
+    expect(await claimTry(broken, 'u', 'refine', 'q')).toBe(false)
+  })
+  test('the account still loads, with no tries', async () => {
+    expect(await triesFor(broken, 'u')).toEqual({})
   })
 })

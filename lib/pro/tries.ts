@@ -14,14 +14,24 @@ export type Access = 'pro' | 'try' | 'locked'
 
 type Sql = NeonQueryFunction<false, false>
 
-/** Claim the try for this subject, or confirm it was already spent on it. */
+/**
+ * Claim the try for this subject, or confirm it was already spent on it.
+ * If the table can't be read (migration 035 not applied yet), it fails
+ * closed: the feature stays locked as it was before tries existed, and
+ * nothing else breaks.
+ */
 export async function claimTry(sql: Sql, userId: string, feature: TryFeature, subject: string): Promise<boolean> {
-  const inserted = await sql`
-    INSERT INTO pro_tries (user_id, feature, subject) VALUES (${userId}::uuid, ${feature}, ${subject})
-    ON CONFLICT (user_id, feature) DO NOTHING RETURNING subject`
-  if (inserted.length) return true
-  const [row] = await sql`SELECT subject FROM pro_tries WHERE user_id = ${userId}::uuid AND feature = ${feature}`
-  return row?.subject === subject
+  try {
+    const inserted = await sql`
+      INSERT INTO pro_tries (user_id, feature, subject) VALUES (${userId}::uuid, ${feature}, ${subject})
+      ON CONFLICT (user_id, feature) DO NOTHING RETURNING subject`
+    if (inserted.length) return true
+    const [row] = await sql`SELECT subject FROM pro_tries WHERE user_id = ${userId}::uuid AND feature = ${feature}`
+    return row?.subject === subject
+  } catch (err) {
+    console.error('[pro_tries] claim failed', err)
+    return false
+  }
 }
 
 export interface AccessDeps { isPro: (userId: string) => Promise<boolean>; claim: (userId: string, feature: TryFeature, subject: string) => Promise<boolean> }
@@ -36,8 +46,13 @@ export async function proAccess(userId: string, feature: TryFeature, subject: st
   return (await deps.claim(userId, feature, subject)) ? 'try' : 'locked'
 }
 
-/** What each try was spent on, for /api/me: { refine: query, history: '415', ... }. */
+/** What each try was spent on, for /api/me: { refine: query, history: '415', ... }. Empty if unreadable, so sign-in never fails on it. */
 export async function triesFor(sql: Sql, userId: string): Promise<Partial<Record<TryFeature, string>>> {
-  const rows = await sql`SELECT feature, subject FROM pro_tries WHERE user_id = ${userId}::uuid`
-  return Object.fromEntries(rows.map(r => [String(r.feature), String(r.subject)]))
+  try {
+    const rows = await sql`SELECT feature, subject FROM pro_tries WHERE user_id = ${userId}::uuid`
+    return Object.fromEntries(rows.map(r => [String(r.feature), String(r.subject)]))
+  } catch (err) {
+    console.error('[pro_tries] read failed', err)
+    return {}
+  }
 }

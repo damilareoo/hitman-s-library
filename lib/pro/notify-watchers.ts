@@ -19,6 +19,7 @@ export async function notifyWatchers(siteId: number, send = sendEmail): Promise<
   const sql = getSql()
   const [site] = await sql`SELECT source_url, source_name, current_extraction_id FROM design_sources WHERE id = ${siteId}`
   if (!site?.current_extraction_id) return 0
+  // Without pro_tries (migration 035 not applied yet), Pro members still get their alerts.
   const watchers = await sql`
     SELECT w.user_id, w.last_alerted_extraction_id, u.email,
            NOT EXISTS (SELECT 1 FROM pro_users p WHERE p.user_id = w.user_id) AS trial
@@ -27,6 +28,14 @@ export async function notifyWatchers(siteId: number, send = sendEmail): Promise<
        AND (EXISTS (SELECT 1 FROM pro_users p WHERE p.user_id = w.user_id)
             OR EXISTS (SELECT 1 FROM pro_tries t WHERE t.user_id = w.user_id AND t.feature = 'watch' AND t.subject = ${String(siteId)}))
        AND (w.last_alerted_extraction_id IS NULL OR w.last_alerted_extraction_id < ${site.current_extraction_id})`
+    .catch(err => {
+      console.error('[notify-watchers] free-try query failed; Pro members only', err)
+      return sql`
+        SELECT w.user_id, w.last_alerted_extraction_id, u.email, false AS trial
+          FROM watches w JOIN users u ON u.id = w.user_id JOIN pro_users p ON p.user_id = w.user_id
+         WHERE w.source_id = ${siteId}
+           AND (w.last_alerted_extraction_id IS NULL OR w.last_alerted_extraction_id < ${site.current_extraction_id})`
+    })
   let sent = 0
   for (const w of watchers) {
     const ids = [w.last_alerted_extraction_id, site.current_extraction_id].filter((x): x is number => x != null)
