@@ -31,6 +31,7 @@ import { queryDesigns } from './lib/design-queries'
 import { securityHeaders, withSecurityHeaders } from './lib/edge/security-headers'
 import { matchOwnImage, imageHeaders } from './lib/edge/image-pass'
 import { httpsRedirect } from './lib/edge/https'
+import { headAsGet, withoutBody } from './lib/edge/head'
 import { botPath, countBot } from './lib/edge/bot-count'
 import { ingest } from './lib/beacon/ingest'
 import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders, type CacheState } from './lib/edge/edge-cache'
@@ -108,29 +109,36 @@ function previewOriginFor(url: URL): string {
 
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const url = new URL(request.url)
-    const insecure = httpsRedirect(url)
-    if (insecure) return insecure
-    // The visit counter, answered here: it is the most common request, and
-    // starting Next for one insert cost most of the free plan's CPU budget.
-    if (url.pathname === '/api/a' && request.method === 'POST' && env.DATABASE_URL) {
-      shareEnv(env, 'DATABASE_URL', 'ADMIN_SESSION_SECRET', 'ADMIN_PASSWORD')
-      return ingest(request)
-    }
-    const res = await handle(request, env, ctx, url)
-    // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
-    const crawled = env.DATABASE_URL ? botPath(request.method, url, request.headers) : null
-    if (crawled) {
-      shareEnv(env, 'DATABASE_URL')
-      ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
-    }
-    return withSecurityHeaders(res, securityHeaders({
-      enforceCsp: env.CSP_ENFORCE === '1',
-      previewOrigin: previewOriginFor(url),
-      host: url.host,
-      path: url.pathname,
-    }))
+    // HEAD (link checkers, uptime monitors): the GET's answer, without its body.
+    const get = headAsGet(request)
+    if (get) return withoutBody(await serve(get, env, ctx))
+    return serve(request, env, ctx)
   },
+}
+
+async function serve(request: Request, env: Env, ctx: Ctx): Promise<Response> {
+  const url = new URL(request.url)
+  const insecure = httpsRedirect(url)
+  if (insecure) return insecure
+  // The visit counter, answered here: it is the most common request, and
+  // starting Next for one insert cost most of the free plan's CPU budget.
+  if (url.pathname === '/api/a' && request.method === 'POST' && env.DATABASE_URL) {
+    shareEnv(env, 'DATABASE_URL', 'ADMIN_SESSION_SECRET', 'ADMIN_PASSWORD')
+    return ingest(request)
+  }
+  const res = await handle(request, env, ctx, url)
+  // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
+  const crawled = env.DATABASE_URL ? botPath(request.method, url, request.headers) : null
+  if (crawled) {
+    shareEnv(env, 'DATABASE_URL')
+    ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
+  }
+  return withSecurityHeaders(res, securityHeaders({
+    enforceCsp: env.CSP_ENFORCE === '1',
+    previewOrigin: previewOriginFor(url),
+    host: url.host,
+    path: url.pathname,
+  }))
 }
 
 async function handle(request: Request, env: Env, ctx: Ctx, url: URL): Promise<Response> {

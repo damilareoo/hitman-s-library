@@ -85,6 +85,13 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-07',
+    title: 'No False Alarms',
+    items: [
+      { type: 'fixed', author: 'damilare', text: 'Link checkers and uptime monitors now see every page as up, not as an error' },
+    ],
+  },
+  {
     date: '2026-11-29',
     title: 'Lighter Load',
     items: [
