@@ -172,7 +172,7 @@ HTML rather than being fetched after hydration.
 - `app/robots.ts`, `app/sitemap.ts`, and `app/manifest.ts` generate their routes.
 - **The canonical host is the apex, `hitmanslibrary.xyz`.** `metadataBase`, the
   sitemap's `BASE`, `robots.host`, and the `og:image` URL all say so, and
-  `www.` is a 308 to it in the Vercel project's domain settings. These have to
+  `www.` is a 301 to it, set in Cloudflare (outside this repo). These have to
   agree: a canonical tag pointing at a URL that redirects splits the site in
   two as far as a crawler is concerned. If you ever move the serving host,
   change all four here in the same commit.
@@ -407,10 +407,10 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 - **Framework:** Next.js 16 App Router (React 19)
 - **Styling:** Tailwind CSS v4
 - **Animations:** motion (Framer Motion v11)
-- **Hosting:** Cloudflare Workers via OpenNext. `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads. Pages built only from code stay fresh until the next deploy, library pages for 30 minutes and APIs for 5, then they are served stale while one request refreshes them. Behind that, Workers KV (`PAGES`, `lib/edge/kv-pages.ts`) shares rendered pages between data centres, so a page rendered once anywhere is served everywhere; writes past the free plan's 1,000 a day fail quietly
+- **Hosting:** Cloudflare Workers via OpenNext. Every merge to `main` deploys through `.github/workflows/deploy.yml`; the repo is not connected to Vercel. HEAD requests (link checkers, uptime monitors) get the GET's answer without its body (`lib/edge/head.ts`). `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads. Pages built only from code stay fresh until the next deploy, library pages for 30 minutes and APIs for 5, then they are served stale while one request refreshes them. Behind that, Workers KV (`PAGES`, `lib/edge/kv-pages.ts`) shares rendered pages between data centres, so a page rendered once anywhere is served everywhere; writes past the free plan's 1,000 a day fail quietly
 - **Visit counter:** `/api/a` is answered in the Worker (`lib/beacon/ingest.ts`) without loading Next; speed numbers arrive as one batch per visit. Speed samples and crawler counts older than 200 days are pruned weekly by the re-check workflow (`scripts/prune-analytics.ts`)
 - **Database:** Neon PostgreSQL (serverless)
-- **Storage:** Vercel Blob (screenshots)
+- **Storage:** Vercel Blob (screenshots and thumbnails), the one Vercel service still in use. `lib/media.ts` already treats `media.hitmanslibrary.xyz` as ours, ready for a move to Cloudflare R2, but that host is not set up yet
 - **Capture:** sites behind bot walls are captured by real Chrome on your own machine (`scripts/capture-walled.ts`) and uploaded
 - **Analytics:** PostHog, loaded in the browser only (`lib/analytics.ts`)
 - **Fast path:** `/api/design/:id` and `/api/design/filter-advanced` are answered in `cloudflare-worker.ts` straight from Neon, without loading Next. Both paths share `lib/read/site-detail.ts` and `lib/design-queries.ts`, so the JSON is identical
@@ -425,7 +425,7 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | Neon PostgreSQL connection string |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage token |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage token (screenshots; the last Vercel service) |
 | `ADMIN_PASSWORD` | Passcode for `/admin`, and the bearer token for scripts |
 | `ADMIN_SESSION_SECRET` | Optional. Signs session cookies; falls back to `ADMIN_PASSWORD`. Set it so rotating the passcode does not invalidate the signing key |
 | `CRON_SECRET` | Bearer token for the cron routes. The weekly digest runs from the `cron/` worker; the nightly `/api/cron/backfill` is not scheduled on Cloudflare, because capture cannot run in a Worker (see `cron/worker.ts`) |
