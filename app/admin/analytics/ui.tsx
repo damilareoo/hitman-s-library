@@ -37,6 +37,11 @@ export const KIND_LABEL: Record<string, string> = {
   digest_subscribed: 'Subscribed to the digest',
   digest_unsubscribed: 'Unsubscribed',
   pricing_viewed: 'Saw Pro pricing',
+  pro_lock_seen: 'Hit a Pro lock',
+  pro_try_used: 'Used a free try',
+  pro_offer_opened: 'Opened the Pro offer',
+  save_ask_shown: 'Asked to sign in after saving',
+  save_ask_clicked: 'Signed in after saving',
   checkout_opened: 'Opened checkout',
   upgraded: 'Upgraded to Pro',
 }

@@ -14,6 +14,11 @@ import { useCollections } from '@/lib/collections'
 import { useAccount, openSignIn } from '@/lib/account-client'
 import { useSavedCounts } from '@/components/account-button'
 import { CARD } from '@/components/member-card'
+import { track } from '@/lib/analytics'
+
+/** Signed out, the menu opens itself once, on the save that makes three. */
+const ASK_AT = 3
+const ASKED_KEY = 'hl:save-ask'
 
 /** Opens the menu from elsewhere (the phone header's More menu). */
 export const OPEN_SAVED_EVENT = 'hl:open-saved'
@@ -26,6 +31,23 @@ export function SavedMenu() {
   const [collections] = useCollections()
   const { status } = useAccount()
   const sets = Object.entries(collections)
+  const [asked, setAsked] = useState(false)
+
+  // Three saves in, signed out: open once so the footer can offer to keep
+  // them. Only on a new save, never on load, and never again after.
+  const total = counts.hearts + sets.reduce((n, [, ids]) => n + ids.length, 0)
+  const lastTotal = useRef<number | null>(null)
+  useEffect(() => {
+    const prev = lastTotal.current
+    lastTotal.current = total
+    if (prev == null || total <= prev || total < ASK_AT || status !== 'signed-out') return
+    try { if (localStorage.getItem(ASKED_KEY)) return } catch { return }
+    const t = window.setTimeout(() => {
+      try { localStorage.setItem(ASKED_KEY, '1') } catch { /* storage unavailable */ }
+      setAsked(true); setOpen(true); track('save_ask_shown', { saves: total })
+    }, 500)
+    return () => window.clearTimeout(t)
+  }, [total, status])
 
   useEffect(() => {
     const onOpen = () => setOpen(true)
@@ -83,7 +105,7 @@ export function SavedMenu() {
             </div>
             <div className={CARD.foot + ' px-4'}>
               {status === 'signed-out'
-                ? <button className={CARD.footBtn + ' -ml-2'} onClick={() => { setOpen(false); openSignIn('join') }}>Sign in to keep these everywhere</button>
+                ? <button className={CARD.footBtn + ' -ml-2'} onClick={() => { setOpen(false); if (asked) track('save_ask_clicked'); openSignIn('join') }}>Sign in to keep these everywhere</button>
                 : <span className={CARD.meta}>Add to a set with the bookmark on any site.</span>}
             </div>
           </motion.div>

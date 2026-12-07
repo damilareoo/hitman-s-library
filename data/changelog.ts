@@ -85,6 +85,25 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-07',
+    title: 'Try Pro Free',
+    items: [
+      { type: 'new', author: 'damilare', text: 'Every account gets one free Refine search, with the full results' },
+      { type: 'new', author: 'damilare', text: 'Open one site\u2019s full History free, every version side by side' },
+      { type: 'new', author: 'damilare', text: 'Watch one site for redesigns free, and get the before and after by email' },
+      { type: 'improved', author: 'damilare', text: 'Pro opens right beside the feature you pressed, and checkout stays on the page' },
+      { type: 'improved', author: 'damilare', text: 'Signing in to try a feature brings you straight back to it' },
+      { type: 'improved', author: 'damilare', text: 'After your third save, the Saved menu offers to keep them on every device' },
+    ],
+  },
+  {
+    date: '2026-12-07',
+    title: 'No False Alarms',
+    items: [
+      { type: 'fixed', author: 'damilare', text: 'Link checkers and uptime monitors now see every page as up, not as an error' },
+    ],
+  },
+  {
     date: '2026-11-29',
     title: 'Lighter Load',
     items: [

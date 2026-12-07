@@ -4,6 +4,7 @@
 import { getSql } from '@/lib/db'
 import { signedOutCookies } from '@/lib/auth/session'
 import { getEntitlement } from '@/lib/pro/entitlement'
+import { triesFor } from '@/lib/pro/tries'
 import { currentUser, NO_STORE, problem, renewedCookies } from '@/lib/auth/request'
 import { handleDeleteAccount } from '@/lib/account/delete-account'
 import { hasLiveSubscription } from '@/lib/pro/live-subscription'
@@ -24,9 +25,13 @@ export async function GET(req: Request) {
       getEntitlement(me.user.id),
     ])
     // Sites this member watches for redesigns (Pro).
-    const watchRows = await getSql()`SELECT source_id FROM watches WHERE user_id = ${me.user.id}`
+    const [watchRows, tries] = await Promise.all([
+      getSql()`SELECT source_id FROM watches WHERE user_id = ${me.user.id}`,
+      // What each free try was spent on, so the controls can say so.
+      ent.pro ? Promise.resolve({}) : triesFor(getSql(), me.user.id),
+    ])
     const { email, name, avatar_url, member_no, created_at, google } = me.user
-    return json({ user: { email, name, avatar: avatar_url, memberNo: member_no, since: created_at, google }, data: rows[0] ?? null, pro: ent.pro, watching: watchRows.map(r => Number(r.source_id)) }, renewedCookies(req, me))
+    return json({ user: { email, name, avatar: avatar_url, memberNo: member_no, since: created_at, google }, data: rows[0] ?? null, pro: ent.pro, watching: watchRows.map(r => Number(r.source_id)), tries }, renewedCookies(req, me))
   } catch (err) {
     console.error('[GET /api/me]', err)
     return problem(500, 'unavailable')

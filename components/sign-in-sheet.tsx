@@ -33,11 +33,14 @@ export function SignInSheet() {
   const [note, setNote] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [mode, setMode] = useState<'signin' | 'join'>('signin')
+  // Opened from a Pro feature's free try.
+  const [forTry, setForTry] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     const onOpen = (e: Event) => {
       setMode((e as CustomEvent).detail?.mode === 'join' ? 'join' : 'signin')
+      setForTry((e as CustomEvent).detail?.reason === 'try')
       setNote(null)
       setStep('choose')
       setOpen(true)
@@ -130,6 +133,8 @@ export function SignInSheet() {
                   <p className={CARD.body + ' mt-1 text-pretty'}>
                     {step === 'sent'
                       ? <>A link is on its way to <span className="text-ink">{email}</span>. It works once, for 15 minutes.</>
+                      : forTry
+                        ? 'Try Refine, History and redesign alerts once each, free. Your hearts and sets come too.'
                       : mode === 'join'
                         ? 'Keep your hearts and sets on every device. Free.'
                         : 'Pick up your hearts and sets where you left them.'}
