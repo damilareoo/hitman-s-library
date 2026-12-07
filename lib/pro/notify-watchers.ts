@@ -1,6 +1,7 @@
 // lib/pro/notify-watchers.ts
 // After a re-check files a redesign, email every Pro member watching that
-// site who hasn't been told about this snapshot yet. Each watch remembers the
+// site, and every free account whose one free watch is this site, who hasn't
+// been told about this snapshot yet. Free watchers' emails carry the offer. Each watch remembers the
 // last snapshot it was emailed about, so a retry never mails twice.
 import { getSql } from '@/lib/db'
 import { cleanTitle } from '@/lib/clean-title'
@@ -19,9 +20,12 @@ export async function notifyWatchers(siteId: number, send = sendEmail): Promise<
   const [site] = await sql`SELECT source_url, source_name, current_extraction_id FROM design_sources WHERE id = ${siteId}`
   if (!site?.current_extraction_id) return 0
   const watchers = await sql`
-    SELECT w.user_id, w.last_alerted_extraction_id, u.email
-      FROM watches w JOIN users u ON u.id = w.user_id JOIN pro_users p ON p.user_id = w.user_id
+    SELECT w.user_id, w.last_alerted_extraction_id, u.email,
+           NOT EXISTS (SELECT 1 FROM pro_users p WHERE p.user_id = w.user_id) AS trial
+      FROM watches w JOIN users u ON u.id = w.user_id
      WHERE w.source_id = ${siteId}
+       AND (EXISTS (SELECT 1 FROM pro_users p WHERE p.user_id = w.user_id)
+            OR EXISTS (SELECT 1 FROM pro_tries t WHERE t.user_id = w.user_id AND t.feature = 'watch' AND t.subject = ${String(siteId)}))
        AND (w.last_alerted_extraction_id IS NULL OR w.last_alerted_extraction_id < ${site.current_extraction_id})`
   let sent = 0
   for (const w of watchers) {
@@ -33,6 +37,7 @@ export async function notifyWatchers(siteId: number, send = sendEmail): Promise<
       siteName: cleanTitle(site.source_name, site.source_url).split(/[|·–—:]/)[0].trim() || siteSlug(site.source_url),
       siteSlug: siteSlug(site.source_url),
       before: look(before), after: look(after),
+      trial: Boolean(w.trial),
     })
     if (await send(String(w.email), mail)) {
       await sql`UPDATE watches SET last_alerted_extraction_id = ${site.current_extraction_id} WHERE user_id = ${w.user_id} AND source_id = ${siteId}`

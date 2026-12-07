@@ -10,8 +10,7 @@ import { useEffect, useState } from 'react'
 import { ArrowRight, CaretDown } from '@phosphor-icons/react'
 import { ProMark } from '@/components/pro-mark'
 import { CARD, BTN, ICON } from '@/components/member-card'
-import { useAccount, openSignIn, ACCOUNT_EVENT } from '@/lib/account-client'
-import { loadBachs, onBachsEvent } from '@/lib/bachs/client'
+import { useCheckout } from '@/lib/bachs/use-checkout'
 import { DEFAULT_INTERVAL, PRICES } from '@/data/price-groups'
 import { track } from '@/lib/analytics'
 
@@ -25,13 +24,10 @@ const FEATURES = [
   'Your site requests reviewed first',
 ]
 
-type Phase = 'idle' | 'opening' | 'finishing' | 'failed'
-
 /** `preview` (the design system page): no analytics, and the action goes to /pro instead of checkout. */
 export function ProCard({ preview = false }: { preview?: boolean } = {}) {
-  const { status, pro } = useAccount()
   const [interval, setInterval_] = useState<'month' | 'year'>(DEFAULT_INTERVAL)
-  const [phase, setPhase] = useState<Phase>('idle')
+  const { phase, open, manage, finishing, pro, status } = useCheckout('pro-page')
 
   useEffect(() => {
     if (preview) return
@@ -41,49 +37,9 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // After payment, wait for the webhook to land, then the account says Pro.
-  function finishing() {
-    setPhase('finishing')
-    let tries = 0
-    const t = window.setInterval(() => {
-      window.dispatchEvent(new Event(ACCOUNT_EVENT))
-      if (++tries > 15) window.clearInterval(t)
-    }, 1500)
-  }
-  useEffect(() => onBachsEvent(type => {
-    if (type === 'checkout.completed') { track('upgraded'); finishing() }
-    if (type === 'checkout.closed' || type === 'checkout.failed' || type === 'checkout.expired') setPhase(p => (p === 'opening' ? 'idle' : p))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [])
-  // The account turned Pro: the wait is over.
-  useEffect(() => { if (pro) setPhase('idle') }, [pro])
-
-  async function getPro() {
+  function getPro() {
     if (preview) { window.location.href = '/pro'; return }
-    if (status !== 'signed-in') return openSignIn('join')
-    setPhase('opening')
-    track('checkout_opened', { interval })
-    try {
-      const [B, res] = await Promise.all([
-        loadBachs().catch(() => null),
-        fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ interval }) }),
-      ])
-      // A subscription that's past due: fix the card in the portal, don't buy twice.
-      if (res.status === 409) { setPhase('idle'); return manage() }
-      if (!res.ok) throw new Error(String(res.status))
-      const { checkoutUrl } = await res.json() as { checkoutUrl: string }
-      // No overlay (blocked script, old browser): the same checkout as a page.
-      if (!B) { window.location.href = checkoutUrl; return }
-      await B.Checkout.open({ checkoutUrl })
-    } catch {
-      setPhase('failed')
-    }
-  }
-
-  async function manage() {
-    const res = await fetch('/api/billing/portal', { method: 'POST' }).catch(() => null)
-    const body = res?.ok ? await res.json() : null
-    if (body?.url) window.location.href = body.url
+    void open(interval)
   }
 
   const save = Math.round((1 - PRICES.year / (PRICES.month * 12)) * 100)

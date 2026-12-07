@@ -7,9 +7,9 @@
 import { useState, useEffect, useCallback } from 'react'
 import { TabEmptyState } from './tab-empty-state'
 import { Spinner } from './ui/spinner'
-import Link from 'next/link'
 import { BTN, CARD } from './member-card'
-import { useAccount, openSignIn } from '@/lib/account-client'
+import { useAccount, openSignIn, noteTry } from '@/lib/account-client'
+import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
 
 interface HistorySnapshot {
   id: number
@@ -68,17 +68,21 @@ export function HistoryTab({ siteId }: { siteId: number }) {
   const [pairLoading, setPairLoading] = useState(false)
   // Not Pro: how many looks are on record, and since when.
   const [locked, setLocked] = useState<{ count: number; since: string } | null>(null)
+  // This site's timeline is open on the account's free try.
+  const [trial, setTrial] = useState(false)
   const { status, pro } = useAccount()
 
   useEffect(() => {
     let cancelled = false
     setLocked(null)
+    setTrial(false)
     fetch(`/api/design/${siteId}/history`)
       .then(r => r.json())
       .then(raw => {
         if (cancelled) return
-        if (raw.pro === false) { setLocked({ count: raw.count, since: raw.since }); setSnapshots([]); return }
+        if (raw.pro === false) { setLocked({ count: raw.count, since: raw.since }); setSnapshots([]); lockSeen('history', Boolean(raw.tried)); return }
         if (!Array.isArray(raw.snapshots)) return
+        if (raw.trial) { setTrial(true); noteTry('history', String(siteId)); tryUsed('history') }
         const list: HistorySnapshot[] = raw.snapshots
         setSnapshots(list)
         // Default view: newest against its predecessor.
@@ -91,7 +95,7 @@ export function HistoryTab({ siteId }: { siteId: number }) {
       })
       .catch(() => { if (!cancelled) setSnapshots([]) })
     return () => { cancelled = true }
-  }, [siteId, pro])
+  }, [siteId, pro, status])
 
   useEffect(() => {
     if (aId == null || bId == null || aId === bId) { setPair(null); return }
@@ -146,11 +150,18 @@ export function HistoryTab({ siteId }: { siteId: number }) {
           <div className={CARD.pad + ' py-4'}>
             <p className={CARD.title}>{locked.count} looks on record</p>
             <p className={CARD.body + ' mt-1'}>Every version of this site since {formatDate(locked.since)}: captures side by side, and the colours and type that changed.</p>
+            <p className={CARD.meta + ' mt-2'}>
+              {status === 'signed-in'
+                ? 'You’ve used your free History on another site. Pro opens it on every site.'
+                : 'Your first site’s History is free with an account.'}
+            </p>
           </div>
           <div className={CARD.foot + ' justify-end'}>
             {status === 'signed-in'
-              ? <Link href="/pro" className={BTN.primary}>Get Pro</Link>
-              : <button onClick={() => openSignIn('join')} className={BTN.primary}>Join to see it</button>}
+              ? <button
+                  onClick={e => openProOffer({ surface: 'history', title: `${locked.count} looks of this site on record.`, anchor: e.currentTarget })}
+                  className={BTN.primary}>Get Pro</button>
+              : <button onClick={() => openSignIn('join', 'try')} className={BTN.primary}>Sign in to see it free</button>}
           </div>
         </section>
       </div>
@@ -172,6 +183,11 @@ export function HistoryTab({ siteId }: { siteId: number }) {
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+      {trial && (
+        <p className="shrink-0 px-4 py-2.5 border-b border-edge text-[12.5px] leading-[1.4] text-ink-3">
+          This is your free History. Pro opens it on every site.
+        </p>
+      )}
       {/* Scrubber */}
       <div className="shrink-0 border-b border-edge px-4 py-3">
         <div className="flex items-center justify-between mb-2">

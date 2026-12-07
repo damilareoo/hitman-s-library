@@ -20,7 +20,7 @@ import { EASE, DUR, MENU } from '@/lib/motion'
 import type { Design } from './design-card'
 import { fetchDetail, getCachedDetail } from '@/lib/detail-cache'
 import { useAccount, openSignIn } from '@/lib/account-client'
-import { WatchRow } from '@/components/watch-button'
+import { WatchRow, useResumeWatch } from '@/components/watch-button'
 import { track } from '@/lib/analytics'
 interface ColorRow { hex_value: string; oklch: string | null; area_share: number | null }
 interface TypographyRow { font_family: string; role: string; google_fonts_url: string | null; primary_weight: number | null; sample_size_px?: number | null; sample_line_height?: string | null }
@@ -66,6 +66,8 @@ interface SiteDetailPanelProps {
 
 export function SiteDetailPanel({ variant = 'desktop', sourceId, metadata, initialDesign, onClose, onFindColor, initialTab = 'preview', onTabChange }: SiteDetailPanelProps) {
   const isMobile = variant === 'mobile'
+  // Signed in to watch this site: finish the watch.
+  useResumeWatch(sourceId)
   const [activeTab, setActiveTab] = useState<PanelTab>(initialTab)
   const [saveOpen, setSaveOpen] = useState(false)
   const [newSetName, setNewSetName] = useState('')

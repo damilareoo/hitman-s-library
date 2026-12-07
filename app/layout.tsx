@@ -8,6 +8,7 @@ import { SmoothScroll } from "@/components/smooth-scroll"
 import { ThemeProvider } from '@/components/theme-provider'
 import { SoundsProvider } from '@/contexts/sounds-context'
 import { SignInSheet } from '@/components/sign-in-sheet'
+import { ProOfferHost } from '@/components/pro-offer'
 import "./globals.css"
 
 
@@ -175,6 +176,7 @@ export default function RootLayout({
               <NoWidows />
               {children}
               <SignInSheet />
+              <ProOfferHost />
               <Nudges />
             </SoundsProvider>
           </MotionProvider>

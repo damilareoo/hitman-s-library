@@ -14,7 +14,7 @@ import { CARD, BTN, INPUT } from '@/components/member-card'
 import { paletteFromFile } from '@/lib/palette-client'
 import { refineActive, type RefineQuery } from '@/lib/search/refine-params'
 
-export function Refine({ value, onApply, className = '', fonts = [], align = 'left' }: { value: RefineQuery; onApply: (q: RefineQuery) => void; className?: string; fonts?: string[]; /** Which edge of the button the card hangs from. */ align?: 'left' | 'right' }) {
+export function Refine({ value, onApply, className = '', fonts = [], align = 'left', free = false }: { value: RefineQuery; onApply: (q: RefineQuery) => void; className?: string; fonts?: string[]; /** Which edge of the button the card hangs from. */ align?: 'left' | 'right'; /** The account's free search is still unspent: say so. */ free?: boolean }) {
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState<RefineQuery>(value)
   const [reading, setReading] = useState(false)
@@ -69,7 +69,7 @@ export function Refine({ value, onApply, className = '', fonts = [], align = 'le
           >
             <div className={CARD.head}>
               <span>Refine</span>
-              <span className={CARD.proPill}>Pro</span>
+              <span className={CARD.proPill}>{free ? 'First search free' : 'Pro'}</span>
             </div>
 
             <div className="px-4 pt-3.5 pb-4 space-y-4">

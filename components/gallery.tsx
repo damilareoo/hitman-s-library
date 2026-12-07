@@ -38,7 +38,8 @@ import { useUrlParams } from '@/lib/use-url-params'
 import { Refine } from '@/components/refine'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { refineFromParams, refineToParams, refineApiQuery, refineActive, type RefineQuery } from '@/lib/search/refine-params'
-import { openSignIn, useAccount } from '@/lib/account-client'
+import { openSignIn, useAccount, noteTry } from '@/lib/account-client'
+import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
 import { JoinWall, visitStart, wallLifted, type ShelfSite } from '@/components/join-wall'
 import { openedSites, returning } from '@/lib/nudge'
 import { prefetchDetail } from '@/lib/detail-cache'
@@ -661,14 +662,26 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   // search; the grid loads the ranked ids through the cached path, in order.
   const refine = useMemo(() => refineFromParams(searchParams), [searchParams])
   const refineKey = refineActive(refine) ? refineApiQuery(refine) : null
-  const [refineNote, setRefineNote] = useState<null | 'signed-out' | 'pro' | 'failed'>(null)
+  const [refineNote, setRefineNote] = useState<null | 'signed-out' | 'pro' | 'failed' | 'trial'>(null)
+  // How many sites a locked search matched: the offer says so.
+  const [refineFound, setRefineFound] = useState(0)
+  const refineAnchor = useRef<HTMLSpanElement>(null)
   const lastRefine = useRef<string | null>(null)
   const refineSeq = useRef(0)
+  // Who is asking changes the answer (signed out, the free try, Pro), so a
+  // sign-in or an upgrade runs the same search again.
+  const refineRun = refineKey && account.status !== 'loading' ? `${refineKey}|${account.status}|${account.pro ? 1 : 0}` : refineKey ? lastRefine.current : null
+  const offerRefine = useCallback((found: number) => openProOffer({
+    surface: 'refine',
+    title: found ? `Refine found ${found} ${found === 1 ? 'site' : 'sites'} for this search.` : 'Refine searches the whole library.',
+    // The span is display: contents, so the card hangs from the Refine button inside it.
+    anchor: refineAnchor.current?.firstElementChild ?? null,
+  }), [])
   useEffect(() => {
-    if (lastRefine.current === refineKey) return
+    if (lastRefine.current === refineRun) return
     const was = lastRefine.current
-    lastRefine.current = refineKey
-    if (!refineKey) {
+    lastRefine.current = refineRun
+    if (!refineRun) {
       setRefineNote(null)
       if (was && !collectionName && !colorRef.current) { setIsRefetching(true); loadDesigns(0, false).finally(() => setIsRefetching(false)) }
       return
@@ -680,9 +693,17 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
       try {
         const r = await fetch('/api/search/pro?' + refineKey, { credentials: 'same-origin' })
         if (seq !== refineSeq.current) return
-        if (r.status === 401 || r.status === 402) { setRefineNote(r.status === 401 ? 'signed-out' : 'pro'); empty(); return }
+        if (r.status === 401) { setRefineNote('signed-out'); lockSeen('refine', false); empty(); return }
+        if (r.status === 402) {
+          const { total = 0 } = await r.json().catch(() => ({})) as { total?: number }
+          if (seq !== refineSeq.current) return
+          setRefineFound(total); setRefineNote('pro'); lockSeen('refine', true); empty()
+          offerRefine(total)
+          return
+        }
         if (!r.ok) throw new Error(String(r.status))
-        const { ids } = await r.json() as { ids: number[] }
+        const { ids, trial } = await r.json() as { ids: number[]; trial?: boolean }
+        if (trial) { setRefineNote('trial'); noteTry('refine', refineKey ?? ''); tryUsed('refine') }
         if (!ids.length) { empty(); return }
         const data = await fetch(`/api/design/filter-advanced?ids=${ids.join(',')}&limit=200`).then(res => res.json())
         if (seq !== refineSeq.current) return
@@ -698,7 +719,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
       }
     })()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refineKey, loadDesigns])
+  }, [refineRun, loadDesigns])
   const applyRefine = useCallback((q: RefineQuery) => {
     updateParams(p => { p.delete('site'); p.delete('tab'); p.delete('collection'); p.delete('saved'); refineToParams(q, p) })
   }, [updateParams])
@@ -1405,7 +1426,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
                   // Ranking is the sort here; naming it keeps the grid honest.
                   <span className="text-micro text-ink-4 max-md:hidden">Ordered by closeness</span>
                 ) : (
-                  <Refine value={refine} onApply={applyRefine} fonts={refineFonts} align="right" />
+                  <span ref={refineAnchor} className="contents"><Refine value={refine} onApply={applyRefine} fonts={refineFonts} align="right" free={!account.pro && !account.tries?.refine} /></span>
                 )}
                 {/* A refined list is ranked by match, so there is no sort to pick. */}
                 {!colorFilter && !refineKey && <SortMenu options={SORT_OPTIONS} value={sortBy} onChange={setSort} />}
@@ -1436,8 +1457,9 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
                 </div>
                 {refineNote && (
                   <p role="status" className="mt-3 text-[13.5px] text-ink-2">
-                    {refineNote === 'pro' && <>Refine is part of Pro: search the whole library by palette, font and readable text. <a href="/pro" className="font-[600] underline underline-offset-4 hover:text-ink">Go Pro</a></>}
-                    {refineNote === 'signed-out' && <>Refine is part of Pro. <button onClick={() => openSignIn('join')} className="font-[600] underline underline-offset-4 hover:text-ink">Sign in</button>, then <a href="/pro" className="font-[600] underline underline-offset-4 hover:text-ink">Go Pro</a>.</>}
+                    {refineNote === 'pro' && <>{refineFound ? `Refine found ${refineFound} ${refineFound === 1 ? 'site' : 'sites'}. ` : ''}You&apos;ve used your free search. <button onClick={() => offerRefine(refineFound)} className="font-[600] underline underline-offset-4 hover:text-ink">See Pro</button></>}
+                    {refineNote === 'signed-out' && <>Refine is part of Pro, and your first search is free. <button onClick={() => openSignIn('join', 'try')} className="font-[600] underline underline-offset-4 hover:text-ink">Sign in to try it</button></>}
+                    {refineNote === 'trial' && <>This is your free Refine search. Pro keeps Refine open for every search.</>}
                     {refineNote === 'failed' && <>Couldn&apos;t refine just now. Try again.</>}
                   </p>
                 )}
@@ -1494,14 +1516,14 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               <AnimatePresence mode="sync">
                 {showSkeletons
                   ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={`s${i}`} />)
-                  : designs.length === 0 && refineNote
+                  : designs.length === 0 && refineNote && refineNote !== 'trial'
                     // The refine note above already says what happened; nothing below it.
                     ? null
                   : designs.length === 0
                     ? (
                       <div className="col-span-full flex flex-col items-center justify-center py-24 gap-3 text-center">
                         <p className="text-bodytext text-ink-3">
-                          {refineKey ? (refineNote ? '' : 'No sites match. Try fewer colours or a wider readable setting.') : heartsView ? 'Heart a site and it shows up here' : collectionName ? 'Nothing in this set yet' : hasFilters ? 'Nothing here yet' : 'No sites yet'}
+                          {refineKey ? (refineNote && refineNote !== 'trial' ? '' : 'No sites match. Try fewer colours or a wider readable setting.') : heartsView ? 'Heart a site and it shows up here' : collectionName ? 'Nothing in this set yet' : hasFilters ? 'Nothing here yet' : 'No sites yet'}
                         </p>
 
                         {/* Searching and finding nothing is the moment someone

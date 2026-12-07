@@ -15,7 +15,9 @@ export const SIGN_IN_EVENT = 'hl:sign-in'
 export const ACCOUNT_EVENT = 'hl:account-changed'
 
 export interface AccountUser { email: string; name: string | null; avatar: string | null; memberNo: number; since: string; google: boolean }
-type State = { status: 'loading' | 'signed-out' | 'signed-in'; user: AccountUser | null; pro?: boolean; watching?: number[] }
+/** What each free try was spent on: the Refine query, or a site id for History and Watch. */
+export type Tries = Partial<Record<'refine' | 'history' | 'watch', string>>
+type State = { status: 'loading' | 'signed-out' | 'signed-in'; user: AccountUser | null; pro?: boolean; watching?: number[]; tries?: Tries }
 
 const LOADING: State = { status: 'loading', user: null }
 let state: State = LOADING
@@ -84,7 +86,7 @@ async function load() {
   if (!signedInHint()) return set({ status: 'signed-out', user: null })
   const body = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({ user: null }))
   if (!body.user) return set({ status: 'signed-out', user: null })
-  set({ status: 'signed-in', user: body.user, pro: Boolean(body.pro), watching: Array.isArray(body.watching) ? body.watching : [] })
+  set({ status: 'signed-in', user: body.user, pro: Boolean(body.pro), watching: Array.isArray(body.watching) ? body.watching : [], tries: body.tries && typeof body.tries === 'object' ? body.tries : {} })
   await sync()
 }
 
@@ -112,10 +114,11 @@ export function useAccount(): State {
 /**
  * Open the sign-in sheet. 'join' frames it for someone new (from a save);
  * 'signin' for someone returning (from the header). Same flow either way —
- * an email link or Google signs in or creates the account.
+ * an email link or Google signs in or creates the account. reason 'try':
+ * opened from a Pro feature's free try, so the sheet says so.
  */
-export function openSignIn(mode: 'signin' | 'join' = 'signin') {
-  window.dispatchEvent(new CustomEvent(SIGN_IN_EVENT, { detail: { mode } }))
+export function openSignIn(mode: 'signin' | 'join' = 'signin', reason?: 'try') {
+  window.dispatchEvent(new CustomEvent(SIGN_IN_EVENT, { detail: { mode, reason } }))
 }
 
 /** Forget this account's saves on this device: they live in the account now. */
@@ -144,14 +147,28 @@ export async function deleteAccount(): Promise<'ok' | 'subscribed' | 'failed'> {
   return 'ok'
 }
 
-/** Watch or unwatch a site for redesigns (Pro). Optimistic; rolls back if refused. */
-export async function setWatching(siteId: number, on: boolean): Promise<boolean> {
+/**
+ * Watch or unwatch a site for redesigns: Pro, or one site on the free try.
+ * Optimistic; rolls back if refused. 'locked' when the free watch went to another site.
+ */
+export async function setWatching(siteId: number, on: boolean): Promise<'ok' | 'trial' | 'locked' | 'failed'> {
   const before = state.watching ?? []
   set({ ...state, watching: on ? [...new Set([...before, siteId])] : before.filter(id => id !== siteId) })
   const res = await fetch('/api/watch', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ siteId, on }),
   }).catch(() => null)
-  if (res?.ok) return true
+  if (res?.ok) {
+    const body = await res.json().catch(() => ({}))
+    if (!body.trial) return 'ok'
+    set({ ...state, tries: { ...state.tries, watch: String(siteId) } })
+    return 'trial'
+  }
   set({ ...state, watching: before })
-  return false
+  return res?.status === 402 ? 'locked' : 'failed'
+}
+
+/** A free try was just spent (Refine or History): note it without asking the server. */
+export function noteTry(feature: keyof Tries, subject: string) {
+  if (state.status !== 'signed-in' || state.pro || state.tries?.[feature] === subject) return
+  set({ ...state, tries: { ...state.tries, [feature]: subject } })
 }
