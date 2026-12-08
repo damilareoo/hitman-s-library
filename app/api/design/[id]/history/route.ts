@@ -12,6 +12,7 @@ import { toHttps } from '@/lib/secure-url'
 import { isConfirmedRedesign } from '@/lib/drift'
 import { currentUser, NO_STORE } from '@/lib/auth/request'
 import { proAccess } from '@/lib/pro/tries'
+import type { LookChange } from '@/lib/history-looks'
 
 const sql = getSql()
 
@@ -25,6 +26,8 @@ function publicSnapshot(s: Awaited<ReturnType<typeof getSiteHistory>>[number]) {
     typography: s.typography,
     extractor_version: s.extractor_version ?? null,
     redesigned_vs_previous: null as boolean | null,
+    /** What changed from the check before, sent only when it was a confirmed redesign. */
+    change: null as LookChange | null,
   }
 }
 
@@ -80,6 +83,13 @@ export async function GET(
         },
       )
       out[i].redesigned_vs_previous = isConfirmedRedesign(drift)
+      if (out[i].redesigned_vs_previous) {
+        out[i].change = {
+          added: drift.appeared.map(c => c.hex),
+          removed: drift.vanished.map(c => c.hex),
+          fonts: drift.typoChanges.filter(t => t.familyChanged).map(t => ({ role: t.role, before: t.beforeFamily, after: t.afterFamily })),
+        }
+      }
     }
 
     // On-demand diff for any two snapshots the scrubber selects.

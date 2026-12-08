@@ -1,44 +1,19 @@
 // components/history-tab.tsx
-// Per-site time travel: the old and new look of a site in one drag slider,
-// stepped one look at a time, with a quiet line on what changed.
+// Per-site time travel, as a list to scroll: the current look on top, each
+// earlier look under it, newest first. Weekly checks that found the same
+// design fold into the look they repeat (lib/history-looks.ts), and each look
+// says what changed from the one before. Nothing to drag or pick.
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
-import { CompareSlider } from './compare-slider'
+import { useState, useEffect } from 'react'
 import { TabEmptyState } from './tab-empty-state'
 import { Spinner } from './ui/spinner'
-import { BTN, CARD, ICON } from './member-card'
+import { BTN, CARD } from './member-card'
 import { useAccount, openSignIn, noteTry } from '@/lib/account-client'
 import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
+import { foldLooks, type CheckIn, type Look, type LookChange } from '@/lib/history-looks'
 
-interface HistorySnapshot {
-  id: number
-  captured_at: string
-  screenshot_url: string | null
-  mobile_screenshot_url: string | null
-  palette: Array<{ hex: string; oklch: string }>
-  typography: Array<{ fontFamily: string; role: string; googleFontsUrl: string | null; primaryWeight: number }>
-  extractor_version: string | null
-  redesigned_vs_previous: boolean | null
-}
-
-interface PairDiff {
-  appeared: Array<{ hex: string; oklch: string }>
-  vanished: Array<{ hex: string; oklch: string }>
-  typoChanges: Array<{
-    role: string
-    beforeFamily: string | null
-    afterFamily: string | null
-    beforeWeight: number | null
-    afterWeight: number | null
-    familyChanged: boolean
-    weightChanged: boolean
-  }>
-  paletteTurnover: number
-  screenshotChanged: boolean | null
-  redesigned: boolean
-}
+type HistorySnapshot = CheckIn
 
 function formatDate(iso: string): string {
   try {
@@ -50,10 +25,6 @@ function formatDate(iso: string): string {
 
 export function HistoryTab({ siteId }: { siteId: number }) {
   const [snapshots, setSnapshots] = useState<HistorySnapshot[] | null>(null)
-  const [aId, setAId] = useState<number | null>(null)
-  const [bId, setBId] = useState<number | null>(null)
-  const [pair, setPair] = useState<PairDiff | null>(null)
-  const [pairLoading, setPairLoading] = useState(false)
   // Not Pro: how many looks are on record, and since when.
   const [locked, setLocked] = useState<{ count: number; since: string } | null>(null)
   // This site's timeline is open on the account's free try.
@@ -71,38 +42,11 @@ export function HistoryTab({ siteId }: { siteId: number }) {
         if (raw.pro === false) { setLocked({ count: raw.count, since: raw.since }); setSnapshots([]); lockSeen('history', Boolean(raw.tried)); return }
         if (!Array.isArray(raw.snapshots)) return
         if (raw.trial) { setTrial(true); noteTry('history', String(siteId)); tryUsed('history') }
-        const list: HistorySnapshot[] = raw.snapshots
-        setSnapshots(list)
-        // Default view: newest against its predecessor.
-        if (list.length >= 2) {
-          setAId(list[list.length - 2].id)
-          setBId(list[list.length - 1].id)
-        } else if (list.length === 1) {
-          setBId(list[0].id)
-        }
+        setSnapshots(raw.snapshots)
       })
       .catch(() => { if (!cancelled) setSnapshots([]) })
     return () => { cancelled = true }
   }, [siteId, pro, status])
-
-  useEffect(() => {
-    if (aId == null || bId == null || aId === bId) { setPair(null); return }
-    let cancelled = false
-    setPairLoading(true)
-    fetch(`/api/design/${siteId}/history?a=${aId}&b=${bId}`)
-      .then(r => r.json())
-      .then(raw => { if (!cancelled) setPair(raw.pair ?? null) })
-      .catch(() => { if (!cancelled) setPair(null) })
-      .finally(() => { if (!cancelled) setPairLoading(false) })
-    return () => { cancelled = true }
-  }, [siteId, aId, bId])
-
-  const selectB = useCallback((id: number) => {
-    if (!snapshots) return
-    const idx = snapshots.findIndex(s => s.id === id)
-    setBId(id)
-    setAId(idx > 0 ? snapshots[idx - 1].id : null)
-  }, [snapshots])
 
   if (snapshots === null) {
     return (
@@ -151,15 +95,7 @@ export function HistoryTab({ siteId }: { siteId: number }) {
     )
   }
 
-  const snapA = snapshots.find(s => s.id === aId) ?? null
-  const snapB = snapshots.find(s => s.id === bId) ?? null
-  const idx = snapshots.findIndex(s => s.id === bId)
-  // Step through looks; the oldest has nothing before it, so stop one short.
-  const step = (by: number) => {
-    const to = Math.min(Math.max(idx + by, 1), snapshots.length - 1)
-    if (to !== idx) selectB(snapshots[to].id)
-  }
-  const stepBtn = BTN.icon + ' !w-7 !h-7 disabled:opacity-30 disabled:pointer-events-none relative after:absolute after:inset-[-8px] after:content-[\'\']'
+  const looks = foldLooks(snapshots)
 
   return (
     <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
@@ -171,69 +107,66 @@ export function HistoryTab({ siteId }: { siteId: number }) {
 
       {/* Same strip as the Colors and Type tabs. */}
       <div className="sticky top-0 z-10 bg-background px-4 pt-3 pb-1 h-10 flex items-center justify-between gap-2 shrink-0">
-        <span className="text-[12px] font-[500] text-ink-3">Looks on record <span className="text-ink-4 tabular-nums">{snapshots.length}</span></span>
-        <span className="flex items-center gap-0.5 -mr-1.5">
-          <button type="button" onClick={() => step(-1)} disabled={idx <= 1} aria-label="Earlier look" className={stepBtn}>
-            <CaretLeft weight="bold" className={ICON.inline} />
-          </button>
-          <span className="text-[12px] text-ink-4 tabular-nums min-w-[44px] text-center" aria-live="polite">
-            {idx + 1} of {snapshots.length}
-          </span>
-          <button type="button" onClick={() => step(1)} disabled={idx >= snapshots.length - 1} aria-label="Later look" className={stepBtn}>
-            <CaretRight weight="bold" className={ICON.inline} />
-          </button>
-        </span>
+        <span className="text-[12px] font-[500] text-ink-3">Looks <span className="text-ink-4 tabular-nums">{looks.length}</span></span>
+        <span className="text-[12px] text-ink-4">Checked weekly · newest first</span>
       </div>
 
-      {snapA && snapB ? (
-        <div className="px-3 pt-2 pb-6">
-          {snapA.screenshot_url && snapB.screenshot_url ? (
-            <CompareSlider
-              key={`${snapA.id}-${snapB.id}`}
-              before={snapA.screenshot_url}
-              after={snapB.screenshot_url}
-              labels={[`Old · ${formatDate(snapA.captured_at)}`, `New · ${formatDate(snapB.captured_at)}`]}
-              alt="This site"
-              ratio="3 / 4"
-            />
-          ) : (
-            <p className="text-meta text-ink-4 py-10 text-center">No capture for one of these dates.</p>
-          )}
-          <div aria-busy={pairLoading} className="px-1 pt-3 transition-opacity duration-[var(--dur-2)] aria-busy:opacity-55">
-            {pair && <Changes pair={pair} />}
-          </div>
-        </div>
-      ) : (
-        <p className="text-meta text-ink-4 p-4">Pick a look to compare.</p>
-      )}
+      <ol className="px-3 pt-2 pb-6 flex flex-col gap-8">
+        {looks.map((look, i) => (
+          <LookItem key={look.first.id} look={look} current={i === 0} only={looks.length === 1} />
+        ))}
+      </ol>
     </div>
   )
 }
 
-/** One or two quiet lines: what moved between the two looks, or that nothing did. */
-function Changes({ pair }: { pair: PairDiff }) {
-  const fonts = pair.typoChanges.filter(t => t.familyChanged)
-  const colours = pair.appeared.length + pair.vanished.length > 0
-  if (!colours && !fonts.length) {
-    return <p className="text-[12.5px] text-ink-4">Same colours and fonts as the look before.</p>
-  }
+function LookItem({ look, current, only }: { look: Look; current: boolean; only: boolean }) {
+  const from = formatDate(look.first.captured_at)
+  const to = formatDate(look.last.captured_at)
+  const when = current ? `Current look, since ${from}` : look.checks > 1 ? `${from} – ${to}` : from
   return (
-    <div className="flex flex-col gap-2 text-[12.5px] text-ink-3">
+    <li className="flex flex-col gap-2">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <span className={'text-[13px] tabular-nums ' + (current ? 'font-[600] text-ink' : 'font-[500] text-ink-2')}>{when}</span>
+        {look.checks > 1 && <span className="text-[12px] text-ink-4 tabular-nums">Seen {look.checks} times</span>}
+      </div>
+      <div className="relative w-full overflow-hidden rounded-[10px] border border-edge bg-muted" style={{ aspectRatio: '3 / 4' }}>
+        {look.first.screenshot_url ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={look.first.screenshot_url} alt={`This site as it looked from ${from}`} loading="lazy" className="absolute inset-0 w-full h-full object-cover object-top" />
+        ) : (
+          <span className="absolute inset-0 grid place-items-center text-meta text-ink-4">No capture for this look</span>
+        )}
+      </div>
+      <div className="px-1">
+        {look.change ? <ChangeLine change={look.change} />
+          : <p className="text-[12.5px] text-ink-4">{only ? `No redesign found in ${look.checks} checks.` : 'First look on record'}</p>}
+      </div>
+    </li>
+  )
+}
+
+/** What changed from the look before: colours old → new, each new typeface. */
+function ChangeLine({ change }: { change: LookChange }) {
+  const colours = change.added.length + change.removed.length > 0
+  return (
+    <div className="flex flex-col gap-1.5 text-[12.5px] text-ink-3">
+      <p className="text-ink-4">Changed from the look before</p>
       {colours && (
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="text-ink-4 mr-1">Colours</span>
-          <span className="sr-only">from {pair.vanished.map(c => c.hex).join(', ') || 'none'} to {pair.appeared.map(c => c.hex).join(', ') || 'none'}</span>
-          {pair.vanished.map(c => <Swatch key={'v' + c.hex} hex={c.hex} old />)}
+          <span className="sr-only">from {change.removed.join(', ') || 'none'} to {change.added.join(', ') || 'none'}</span>
+          {change.removed.map(h => <Swatch key={'r' + h} hex={h} old />)}
           <span aria-hidden="true" className="text-ink-4 px-0.5">→</span>
-          {pair.appeared.map(c => <Swatch key={'a' + c.hex} hex={c.hex} />)}
+          {change.added.map(h => <Swatch key={'a' + h} hex={h} />)}
         </p>
       )}
-      {fonts.map(t => (
-        <p key={t.role}>
-          <span className="text-ink-4 mr-1 capitalize">{t.role}</span>{' '}
-          <span className="text-ink-4">{t.beforeFamily ?? 'None'}</span>
+      {change.fonts.map(f => (
+        <p key={f.role}>
+          <span className="text-ink-4 mr-1 capitalize">{f.role}</span>{' '}
+          <span className="text-ink-4">{f.before ?? 'None'}</span>
           <span aria-hidden="true" className="text-ink-4"> → </span><span className="sr-only"> to </span>
-          <span className="text-ink">{t.afterFamily ?? 'None'}</span>
+          <span className="text-ink">{f.after ?? 'None'}</span>
         </p>
       ))}
     </div>
