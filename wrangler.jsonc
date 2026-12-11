@@ -15,10 +15,6 @@
 		"directory": ".open-next/assets",
 		"binding": "ASSETS"
 	},
-	// Rendered pages shared by every data centre (lib/edge/kv-pages.ts). Free plan.
-	"kv_namespaces": [
-		{ "binding": "PAGES", "id": "f98bbf75f5ca46f99713533f034f96ff" }
-	],
 	"services": [
 		{
 			// Self-reference service binding, the service name must match the worker name
