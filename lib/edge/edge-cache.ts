@@ -31,8 +31,8 @@ export function storedHeaders(original: Headers, now: number): Headers {
   return h
 }
 
-/** HIT and STALE come from this data centre's cache; SHARED from KV (lib/edge/kv-pages.ts); MISS was just rendered. */
-export type CacheState = 'HIT' | 'STALE' | 'SHARED' | 'MISS'
+/** HIT and STALE come from this data centre's cache; MISS was just rendered. */
+export type CacheState = 'HIT' | 'STALE' | 'MISS'
 
 export function browserHeaders(from: Headers, state: CacheState): Headers {
   const h = new Headers(from)
