@@ -85,6 +85,13 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-16',
+    title: 'Real People Only',
+    items: [
+      { type: 'fixed', author: 'damilare', text: 'Site requests now pass a quiet person check, so bots no longer reach review' },
+    ],
+  },
+  {
     date: '2026-12-11',
     title: 'Lighter Edge Cache',
     items: [

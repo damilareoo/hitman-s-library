@@ -10,6 +10,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { EASE, DUR } from '@/lib/motion'
 import { useSiteRequests } from '@/lib/use-site-requests'
 import { track } from '@/lib/analytics'
+import { Turnstile, type TurnstileHandle } from '@/components/turnstile'
 
 type PreviewState =
   | { kind: 'idle' }
@@ -41,6 +42,9 @@ export function SubmitForm() {
   const [submitted, setSubmitted] = useState<{ title: string | null; count: number } | null>(null)
   const [batchResults, setBatchResults] = useState<Array<{ url: string; state: string; site?: { id: string; title: string }; message?: string; requestCount?: number }> | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [honeypot, setHoneypot] = useState('')
+  const [human, setHuman] = useState<string | null>(null)
+  const turnstileRef = useRef<TurnstileHandle>(null)
 
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const checkSeq = useRef(0)
@@ -135,7 +139,7 @@ export function SubmitForm() {
   }, [url])
 
   const submit = useCallback(async () => {
-    if (submitting) return
+    if (submitting || !human) return
     setSubmitting(true)
     setError(null)
     setBatchResults(null)
@@ -155,7 +159,8 @@ export function SubmitForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           url: url.trim(),
-          company: '', // honeypot — real people never fill this
+          company: honeypot, // real people never fill this
+          turnstile: human ?? '',
           email: email.trim() || undefined,
           credit: isBatch ? undefined : credit.trim() || undefined,
           note: isBatch ? undefined : note.trim() || undefined,
@@ -186,8 +191,10 @@ export function SubmitForm() {
       setError('Could not reach the server. Check your connection.')
     } finally {
       setSubmitting(false)
+      // Tokens are single-use; get a fresh one for the next submission.
+      turnstileRef.current?.reset()
     }
-  }, [url, preview, submitting, email, credit, note, isBatch, remember])
+  }, [url, preview, submitting, email, credit, note, isBatch, remember, honeypot, human])
 
   const looksLikeUrl = (part: string) => part.includes('.') && part.length >= 4
   const canSubmit =
@@ -240,10 +247,12 @@ export function SubmitForm() {
           removed from the tab order and the accessibility tree. */}
       <div aria-hidden="true" className="absolute w-px h-px overflow-hidden -left-[9999px]">
         <label htmlFor="hl-company">Company</label>
-        <input id="hl-company" name="company" type="text" tabIndex={-1} autoComplete="off" />
+        <input id="hl-company" name="company" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={e => setHoneypot(e.target.value)} />
       </div>
 
       <PreviewCard preview={preview} />
+
+      <Turnstile ref={turnstileRef} onToken={setHuman} />
 
       {preview.kind === 'unreachable' && (
         <p className="mt-3 text-meta text-ink-3 flex items-center gap-1.5">
@@ -275,7 +284,7 @@ export function SubmitForm() {
         <div className="mt-4">
           <button
             onClick={submit}
-            disabled={submitting}
+            disabled={submitting || !human}
             className={BTN.primaryLg + ' w-full gap-2'}
           >
             {submitting ? <Spinner className="w-3.5 h-3.5 border-t-background" /> : null}

@@ -9,6 +9,7 @@ import { getSql } from '@/lib/db'
 import { assertPublicUrl, BlockedUrlError } from '@/lib/safe-url'
 import { normalizeUrl, toAbsoluteUrl } from '@/lib/normalize-url'
 import { checkRateLimit, clientIp, hashIp } from '@/lib/rate-limit'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 const sql = getSql()
 
@@ -20,6 +21,7 @@ const WINDOW_SECONDS = 60 * 10
 export async function POST(req: Request) {
   let url = ''
   let honeypot = ''
+  let turnstile = ''
   let email: string | null = null
   let note: string | null = null
   let credit: string | null = null
@@ -29,6 +31,7 @@ export async function POST(req: Request) {
     const body = await req.json()
     url = typeof body?.url === 'string' ? body.url : ''
     honeypot = typeof body?.company === 'string' ? body.company : ''
+    turnstile = typeof body?.turnstile === 'string' ? body.turnstile : ''
     // Optional contact so an approved request can be answered. Validated
     // loosely and length-capped; anything else is dropped, not rejected —
     // a bad email must never cost someone their request.
@@ -72,7 +75,8 @@ export async function POST(req: Request) {
   // The limiter runs before any URL is resolved, not after. assertPublicUrl
   // does a DNS lookup, and validating first meant a stream of invalid
   // addresses cost lookups without ever touching anyone's quota.
-  const ipHash = hashIp(clientIp(req))
+  const ip = clientIp(req)
+  const ipHash = hashIp(ip)
   // Signed-in requests remember who asked, so Pro members' requests are reviewed first.
   const userId = (await currentUser(req).catch(() => null))?.user.id ?? null
   const limit = await checkRateLimit(ipHash, 'request-submit', LIMIT, WINDOW_SECONDS)
@@ -82,6 +86,15 @@ export async function POST(req: Request) {
       retryAfterSeconds: limit.retryAfterSeconds,
       message: 'That is a lot of requests at once. Try again shortly.',
     }, { status: 429 })
+  }
+
+  // Turnstile proves a person filled the form. Checked after the limiter so a
+  // flood cannot turn into a flood of calls to Cloudflare.
+  if (!(await verifyTurnstile(turnstile, ip))) {
+    return NextResponse.json({
+      state: 'unverified',
+      message: 'We could not confirm you are a person. Refresh and try again.',
+    }, { status: 403 })
   }
 
   async function handleOne(raw: string): Promise<Record<string, unknown>> {

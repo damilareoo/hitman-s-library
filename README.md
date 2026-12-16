@@ -123,7 +123,7 @@ a row into `design_requests` and does nothing else — no extraction, no browser
 no blob storage. Approving a request is what starts real work, and that is
 behind `requireAdmin()`.
 
-Four things fence it:
+Five things fence it:
 
 - **`assertPublicUrl`** on every submitted address, so a request cannot point at
   anything internal.
@@ -135,6 +135,10 @@ Four things fence it:
   feature down with a database hiccup would be the worse failure.
 - **A honeypot field**, off-screen and out of the tab order, answered with the
   same response a success gets so there is nothing to learn from the difference.
+- **Cloudflare Turnstile** (`lib/turnstile.ts`). The form gets a token from an
+  invisible check and the route confirms it with Cloudflare before writing a
+  row. Direct posts with no token get a 403. The secret is the Worker secret
+  `TURNSTILE_SECRET_KEY`; without it (local dev, tests) the check is off.
 - **Hashed IPs only.** `ip_hash` is salted with the admin session secret; the raw
   address is never stored.
 
