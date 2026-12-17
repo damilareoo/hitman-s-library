@@ -12,6 +12,7 @@
 //                                            history snapshot, at the new URL
 import { neon } from '@neondatabase/serverless'
 import puppeteer from 'puppeteer'
+import sharp from 'sharp'
 import { execFileSync } from 'child_process'
 import fs from 'fs'
 import path from 'path'
@@ -59,20 +60,33 @@ async function captureClamped(page, quality) {
   return page.screenshot({ type: 'webp', quality, captureBeyondViewport: true, clip: { x: 0, y: 0, width, height, scale: 1 } })
 }
 
+// One stuck page must not hold up the queue: give up on it after 90 seconds.
 async function shoot(browser, url, which) {
   const page = await browser.newPage()
-  try {
-    await page.setBypassCSP(true)
+  let timer
+  const limit = new Promise((_, no) => { timer = setTimeout(() => no(new Error('gave up after 90s')), 90000) })
+  const job = shootPage(page, url, which)
+  job.catch(() => {}) // it fails late once the page is closed under it
+  try { return await Promise.race([job, limit]) }
+  finally { clearTimeout(timer); await page.close().catch(() => {}) }
+}
+
+async function shootPage(page, url, which) {
+  {
     if (which === 'mobile') { await page.setUserAgent(MOBILE_UA); await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true }) }
     else { await page.setUserAgent(DESKTOP_UA); await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 }) }
-    try { await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 }) } catch (e) { if (page.url() === 'about:blank') throw e }
+    try { await page.goto(url, { waitUntil: 'load', timeout: 30000 }) } catch (e) { if (page.url() === 'about:blank') throw e }
     await new Promise(r => setTimeout(r, 2500))
     await autoScroll(page, which === 'mobile' ? 300 : 400)
     await new Promise(r => setTimeout(r, 1000))
     const buffer = await captureClamped(page, which === 'mobile' ? 92 : 88)
     if (!buffer || buffer.length < 5000) throw new Error(`tiny buffer (${buffer?.length ?? 0}b)`)
+    // Same test as validate-captures.mjs: one flat colour means nothing painted.
+    const { channels } = await sharp(buffer).stats()
+    const spread = channels.reduce((a, c) => a + c.stdev, 0) / channels.length
+    if (spread < 3) throw new Error(`flat image (σ=${spread.toFixed(1)})`)
     return buffer
-  } finally { await page.close().catch(() => {}) }
+  }
 }
 
 async function capture() {
@@ -80,12 +94,18 @@ async function capture() {
     FROM design_sources WHERE screenshot_url LIKE ${BLOCKED} OR mobile_screenshot_url LIKE ${BLOCKED} ORDER BY id`
   const jobs = rows.flatMap(r => [r.d && [r, 'desktop'], r.m && [r, 'mobile']].filter(Boolean))
     .filter(([r, w]) => !manifest[`${r.id}:${w}`]?.file)
+    .slice(0, Number(process.env.LIMIT) || Infinity)
   console.log(`${rows.length} sites, ${jobs.length} captures to take`)
-  const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+  // Each worker drives its own browser with one page: pages that share a
+  // browser render in the background and come out blank. A crashed browser is
+  // replaced on the next job.
+  const launch = () => puppeteer.launch({ headless: 'new', protocolTimeout: 60000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
   let i = 0
   const worker = async () => {
+    let browser = await launch()
     while (i < jobs.length) {
       const [row, which] = jobs[i++]
+      if (!browser.connected) browser = await launch()
       const host = new URL(row.source_url).hostname.replace(/\./g, '-')
       const key = `screenshots/${host}-${Date.now()}${which === 'mobile' ? '-mobile' : ''}.webp`
       try {
@@ -98,9 +118,9 @@ async function capture() {
         save(); console.log(`FAIL ${row.id} ${which} ${row.source_url}: ${String(e).slice(0, 80)}`)
       }
     }
+    await browser.close().catch(() => {})
   }
-  await Promise.all([worker(), worker(), worker(), worker()])
-  await browser.close()
+  await Promise.all([worker(), worker(), worker()])
   const all = Object.values(manifest)
   console.log(`done: ${all.filter(e => e.file).length} saved, ${all.filter(e => e.error).length} failed`)
 }
