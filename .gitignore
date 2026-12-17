@@ -73,3 +73,4 @@ panel-done.json
 .dev.vars*
 !.dev.vars.example
 .verify/
+.media-out/

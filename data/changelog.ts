@@ -86,8 +86,9 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 const changelog: ChangelogRelease[] = [
   {
     date: '2026-12-17',
-    title: 'Cleaner Missing Pictures',
+    title: 'Screenshots Restored',
     items: [
+      { type: 'fixed', author: 'damilare', text: 'Missing screenshots are back: every affected site was captured again' },
       { type: 'fixed', author: 'damilare', text: 'A card whose picture fails to load now shows a clean site name, not a broken icon' },
     ],
   },

@@ -24,6 +24,10 @@
 		}
 	],
 	// The deployed version id keys the edge cache, so a deploy never serves old HTML.
+	// Screenshots, thumbnails and clips, served from media.hitmanslibrary.xyz.
+	"r2_buckets": [
+		{ "binding": "MEDIA", "bucket_name": "hitmans-library-media" }
+	],
 	"version_metadata": {
 		"binding": "CF_VERSION_METADATA"
 	},
