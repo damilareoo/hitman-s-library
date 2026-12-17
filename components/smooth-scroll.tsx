@@ -13,6 +13,8 @@ import { setLenis } from '@/lib/smooth-scroll'
  * Touch is deliberately native: smoothing a finger reads as lag, and iOS
  * momentum is better than anything we would simulate.
  */
+const isGalleryPath = (p: string) => p === '/' || p.startsWith('/site/')
+
 export function SmoothScroll() {
   const pathname = usePathname()
   const isAdmin = pathname.startsWith('/admin')
@@ -62,8 +64,14 @@ export function SmoothScroll() {
   }, [isAdmin])
 
   // The App Router resets the window itself; Lenis has to re-anchor or its
-  // next gesture starts from the old offset.
+  // next gesture starts from the old offset. Opening a site in the gallery
+  // swaps / for /site/name without leaving the page, so that change keeps
+  // the scroll: the card that was clicked stays where it was.
+  const lastPath = useRef(pathname)
   useEffect(() => {
+    const prev = lastPath.current
+    lastPath.current = pathname
+    if (prev === pathname || (isGalleryPath(prev) && isGalleryPath(pathname))) return
     lenisRef.current?.scrollTo(0, { immediate: true, force: true })
   }, [pathname])
 
