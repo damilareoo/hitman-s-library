@@ -39,3 +39,25 @@ describe('blob client', () => {
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ urls: ['https://x/b.png'] })
   })
 })
+
+describe('blob client with the MEDIA bucket', () => {
+  function fakeBucket() {
+    const puts: { key: string; ct?: string }[] = []; const dels: string[] = []
+    return { puts, dels, bucket: {
+      async put(key: string, _v: unknown, o?: { httpMetadata?: { contentType?: string } }) { puts.push({ key, ct: o?.httpMetadata?.contentType }) },
+      async delete(k: string | string[]) { dels.push(...(Array.isArray(k) ? k : [k])) },
+    } }
+  }
+  test('put writes to R2 and returns a media URL', async () => {
+    const b = fakeBucket()
+    const r = await put('screenshots/a.webp', new Uint8Array([1]), { access: 'public', contentType: 'image/webp' }, { bucket: b.bucket })
+    expect(r.url).toBe('https://media.hitmanslibrary.xyz/screenshots/a.webp')
+    expect(b.puts).toEqual([{ key: 'screenshots/a.webp', ct: 'image/webp' }])
+  })
+  test('del splits media URLs from old Blob URLs', async () => {
+    const b = fakeBucket(); const { f, calls } = fakeFetch({})
+    await del(['https://media.hitmanslibrary.xyz/screenshots/a.webp', 'https://x.public.blob.vercel-storage.com/b.webp'], { bucket: b.bucket, token: 't', fetch: f })
+    expect(b.dels).toEqual(['screenshots/a.webp'])
+    expect(JSON.parse(String(calls[0].init.body)).urls).toEqual(['https://x.public.blob.vercel-storage.com/b.webp'])
+  })
+})
