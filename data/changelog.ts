@@ -85,6 +85,13 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-17',
+    title: 'Cleaner Missing Pictures',
+    items: [
+      { type: 'fixed', author: 'damilare', text: 'A card whose picture fails to load now shows a clean site name, not a broken icon' },
+    ],
+  },
+  {
     date: '2026-12-16',
     title: 'Real People Only',
     items: [

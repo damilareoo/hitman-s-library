@@ -135,7 +135,9 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
         {(imgStatus === 'loading' || imgStatus === 'ssr') && (
           <div className="absolute inset-0 bg-muted animate-pulse" />
         )}
-        {imgSrc && (
+        {/* A failed image is dropped, not left behind the domain label, or the
+            browser draws its broken-image icon in the corner. */}
+        {imgSrc && imgStatus !== 'error' && (
           <Image
             ref={imgRef}
             src={imgSrc}
