@@ -285,6 +285,10 @@ function mapDesignRecords(
       ? cleanUrl(snapshot.screenshot_url)
       : null
     const snapSalvaged = !snapCapture ? cleanUrl(snapshot?.screenshot_url) : null
+    // The re-encoded thumbnail leads where there is no capture; the hotlink
+    // is the last resort.
+    const images = [...new Set([snapCapture, capture, cleanUrl(row.thumbnail_optimized_url), snapSalvaged, salvaged, cleanUrl(row.thumbnail_url)]
+      .filter((u): u is string => Boolean(u)))]
     const legacyColors: string[] = Array.isArray(row.hex_colors) ? row.hex_colors.filter(Boolean) : []
     const legacyType: string[] = Array.isArray(row.font_families) ? row.font_families.filter(Boolean) : []
     return {
@@ -292,10 +296,10 @@ function mapDesignRecords(
       url: row.source_url,
       title: cleanTitle(row.source_name, row.source_url),
       kind: row.kind || UNSORTED,
-      // The re-encoded thumbnail leads where it exists; the hotlink is the
-      // last resort and disappears as the backfill covers each row.
-      thumbnail_url: snapCapture || capture || cleanUrl(row.thumbnail_optimized_url) || snapSalvaged || salvaged || cleanUrl(row.thumbnail_url) || undefined,
-      fallback_thumbnail: (snapCapture || capture) ? cleanUrl(row.thumbnail_optimized_url) || snapSalvaged || salvaged || cleanUrl(row.thumbnail_url) : null,
+      thumbnail_url: images[0],
+      // Whatever image comes next, so a broken one never leaves the card
+      // with only the site name while another would still load.
+      fallback_thumbnail: images[1] ?? null,
       colors: snapshot ? snapshot.palette.map(p => p.hex).filter(Boolean) : legacyColors,
       typography: snapshot
         ? [...new Set(snapshot.typography.map(t => t.fontFamily).filter(Boolean))].slice(0, 3)
