@@ -90,7 +90,11 @@ async function shootPage(page, url, which) {
 }
 
 async function capture() {
-  const rows = await sql`SELECT id, source_url, screenshot_url LIKE ${BLOCKED} AS d, mobile_screenshot_url LIKE ${BLOCKED} AS m
+  // IDS=1,2 also re-captures named sites whose picture is broken for another reason.
+  const ids = (process.env.IDS || '').split(',').filter(Boolean).map(Number)
+  const rows = ids.length
+    ? await sql`SELECT id, source_url, true AS d, mobile_screenshot_url IS NULL OR mobile_screenshot_url LIKE ${BLOCKED} AS m FROM design_sources WHERE id = ANY(${ids}::int[])`
+    : await sql`SELECT id, source_url, screenshot_url LIKE ${BLOCKED} AS d, mobile_screenshot_url LIKE ${BLOCKED} AS m
     FROM design_sources WHERE screenshot_url LIKE ${BLOCKED} OR mobile_screenshot_url LIKE ${BLOCKED} ORDER BY id`
   const jobs = rows.flatMap(r => [r.d && [r, 'desktop'], r.m && [r, 'mobile']].filter(Boolean))
     .filter(([r, w]) => !manifest[`${r.id}:${w}`]?.file)
@@ -120,13 +124,17 @@ async function capture() {
     }
     await browser.close().catch(() => {})
   }
-  await Promise.all([worker(), worker(), worker()])
+  await Promise.all(Array.from({ length: Number(process.env.WORKERS) || 3 }, worker))
   const all = Object.values(manifest)
   console.log(`done: ${all.filter(e => e.file).length} saved, ${all.filter(e => e.error).length} failed`)
 }
 
+// Uploads are tracked in their own file, so this can run while capture is
+// still writing the manifest.
 async function upload() {
-  const todo = Object.values(manifest).filter(e => e.file && !e.uploaded)
+  const DONE = path.join(OUT, 'uploaded.json')
+  const done = fs.existsSync(DONE) ? JSON.parse(fs.readFileSync(DONE, 'utf8')) : {}
+  const todo = Object.values(manifest).filter(e => e.file && !done[`${e.id}:${e.which}`]).slice(0, Number(process.env.LIMIT) || Infinity)
   console.log(`${todo.length} files to upload`)
   for (const e of todo) {
     execFileSync('bunx', ['wrangler', 'r2', 'object', 'put', `${BUCKET}/${e.key}`, '--file', e.file,
@@ -140,7 +148,7 @@ async function upload() {
     // The optimised card thumbnail was cut from the old capture; clear it so the
     // card falls back to the new capture until thumbnails are rebuilt.
     if (e.which === 'desktop') await sql.query(`UPDATE design_sources SET thumbnail_optimized_url = NULL WHERE id = $1 AND thumbnail_optimized_url LIKE $2`, [e.id, BLOCKED])
-    e.uploaded = url; save(); console.log(`up   ${e.id} ${e.which} ${url}`)
+    done[`${e.id}:${e.which}`] = url; fs.writeFileSync(DONE, JSON.stringify(done, null, 1)); console.log(`up   ${e.id} ${e.which} ${url}`)
   }
 }
 
