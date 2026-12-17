@@ -39,7 +39,28 @@ const FAILURE_TEXT = [
 
 const log = m => { console.log(m); fs.appendFileSync('preview-sweep.log', m + '\n') }
 
+// A dropped connection on this machine is not the site's fault: wait until
+// the library answers again, then judge the site afresh.
+const OFFLINE = /ERR_INTERNET_DISCONNECTED|ERR_NETWORK_CHANGED|ERR_NAME_NOT_RESOLVED|ERR_NETWORK_IO_SUSPENDED/
+async function waitOnline() {
+  for (;;) {
+    try { if ((await fetch(BASE, { method: 'HEAD', signal: AbortSignal.timeout(5000) })).ok) return } catch {}
+    await new Promise(r => setTimeout(r, 5000))
+  }
+}
+
 async function judge(url, bp, settle) {
+  // Opening a tab can time out when Chrome itself is wedged; start a fresh
+  // browser and try once more rather than blame the site.
+  const v = await judgeOnce(url, bp, settle).catch(async e => {
+    await browser?.close().catch(() => {}); browser = null
+    return judgeOnce(url, bp, settle).catch(e2 => ({ ok: false, why: String(e2.message || e2).slice(0, 90) }))
+  })
+  if (!v.ok && OFFLINE.test(v.why || '')) { log(`  offline, waiting to retry ${url}`); await waitOnline(); return judge(url, bp, settle) }
+  return v
+}
+
+async function judgeOnce(url, bp, settle) {
   const page = await (await liveBrowser()).newPage()
   try {
     await page.setViewport({ width: bp.width, height: bp.height })

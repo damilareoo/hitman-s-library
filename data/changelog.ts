@@ -93,6 +93,7 @@ const changelog: ChangelogRelease[] = [
       { type: 'fixed', author: 'damilare', text: 'Two sites whose own preview pictures vanished now show a fresh capture instead' },
       { type: 'fixed', author: 'damilare', text: '150 cards showing only a site name have their pictures back' },
       { type: 'fixed', author: 'damilare', text: 'When a card picture fails, the next one is tried before falling back to the name' },
+      { type: 'fixed', author: 'damilare', text: 'Opening a site keeps your place in the grid instead of jumping to the top' },
     ],
   },
   {
