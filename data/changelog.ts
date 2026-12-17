@@ -91,6 +91,8 @@ const changelog: ChangelogRelease[] = [
       { type: 'fixed', author: 'damilare', text: 'Missing screenshots are back: every affected site was captured again' },
       { type: 'fixed', author: 'damilare', text: 'A card whose picture fails to load now shows a clean site name, not a broken icon' },
       { type: 'fixed', author: 'damilare', text: 'Two sites whose own preview pictures vanished now show a fresh capture instead' },
+      { type: 'fixed', author: 'damilare', text: '150 cards showing only a site name have their pictures back' },
+      { type: 'fixed', author: 'damilare', text: 'When a card picture fails, the next one is tried before falling back to the name' },
     ],
   },
   {

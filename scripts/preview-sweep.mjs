@@ -39,8 +39,8 @@ const FAILURE_TEXT = [
 
 const log = m => { console.log(m); fs.appendFileSync('preview-sweep.log', m + '\n') }
 
-async function judge(browser, url, bp, settle) {
-  const page = await browser.newPage()
+async function judge(url, bp, settle) {
+  const page = await (await liveBrowser()).newPage()
   try {
     await page.setViewport({ width: bp.width, height: bp.height })
     await page.goto(`${BASE}/api/proxy?url=${encodeURIComponent(url)}`,
@@ -77,7 +77,16 @@ const sites = await sql`
   FROM design_sources ORDER BY id`
 log(`sweeping ${sites.length} sites at ${BREAKPOINTS.map(b => b.width).join(' and ')}`)
 
-const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+// One crashed browser used to fail every site after it, and phase two then
+// "confirmed" them against the same dead browser. Relaunch when it drops.
+let browser = null
+let launching = null
+async function liveBrowser() {
+  if (browser && (browser.connected ?? browser.isConnected())) return browser
+  if (!launching) launching = puppeteer.launch({ headless: 'new', protocolTimeout: 60000, args: ['--no-sandbox', '--disable-dev-shm-usage'] })
+    .then(b => { browser = b; launching = null; return b })
+  return launching
+}
 
 // Phase one: fast and generous with suspicion.
 const flagged = []
@@ -88,7 +97,7 @@ await Promise.all(Array.from({ length: LANES }, async () => {
     const s = sites[cursor++]
     const bad = []
     for (const bp of BREAKPOINTS) {
-      const v = await judge(browser, s.url, bp, SETTLE_MS)
+      const v = await judge(s.url, bp, SETTLE_MS)
       if (!v.ok) bad.push(`${bp.name}: ${v.why}`)
     }
     if (bad.length) flagged.push({ ...s, bad })
@@ -105,7 +114,7 @@ for (const [i, s] of flagged.entries()) {
   for (const bp of BREAKPOINTS) {
     let v = null
     for (let attempt = 1; attempt <= 3 && !v?.ok; attempt++) {
-      v = await judge(browser, s.url, bp, SETTLE_MS + 4000)
+      v = await judge(s.url, bp, SETTLE_MS + 4000)
     }
     if (!v.ok) bad.push(`${bp.name}: ${v.why}`)
   }
@@ -118,5 +127,5 @@ for (const [i, s] of flagged.entries()) {
   fs.writeFileSync('preview-confirmed.json', JSON.stringify(confirmed, null, 1))
 }
 
-await browser.close()
+await browser?.close()
 log(`${flagged.length - confirmed.length} recovered, ${confirmed.length} genuinely do not preview`)
