@@ -1,13 +1,24 @@
 // lib/edge/bot-count.ts
-// Crawlers never run the page's beacon, so the Worker counts them: one upsert
-// per crawler page request into bot_hits (a row per day, bot and page), after
-// the response has gone out. Only pages and the files crawlers read for us
-// (robots.txt, sitemap, llms.txt); never assets, APIs or the admin.
+// Crawlers never run the page's beacon, so the Worker counts them: one data
+// point per crawler page request in Cloudflare's Analytics Engine (dataset
+// `hitman_bot_hits`, binding BOT_HITS). Only pages and the files crawlers read
+// for us (robots.txt, sitemap, llms.txt); never assets, APIs or the admin.
+//
+// Why not Postgres: crawlers arrive around the clock, and each insert woke the
+// Neon compute for at least five minutes. That alone used up the free plan's
+// monthly compute. Analytics Engine writes are free and never touch Neon.
+// Counts from before the move stay in `bot_hits` and are still read
+// (lib/read/analytics.ts › loadBots).
 import { botOf } from '@/lib/beacon/parse'
-import { getSql } from '@/lib/db'
 
 const CRAWLER_FILES = /^\/(robots\.txt|sitemap[\w-]*\.xml|llms(-full)?\.txt|ai\.txt)$/
 const SKIP = /^\/(api|_next|admin|cdn-cgi|__img)(\/|$)/
+
+export const BOT_DATASET = 'hitman_bot_hits'
+
+export interface BotDataset {
+  writeDataPoint(point: { indexes?: string[]; blobs?: string[]; doubles?: number[] }): void
+}
 
 export function botPath(method: string, url: URL, headers?: Headers): string | null {
   if (method !== 'GET' && method !== 'HEAD') return null
@@ -19,12 +30,12 @@ export function botPath(method: string, url: URL, headers?: Headers): string | n
   return p.slice(0, 300)
 }
 
-export async function countBot(ua: string | null, path: string): Promise<void> {
+/** Columns: blob1 bot, blob2 family, blob3 path; one point per request. */
+export function countBot(ds: BotDataset | undefined, ua: string | null, path: string): void {
+  if (!ds) return
   const b = botOf(ua)
   if (!b) return
   try {
-    await getSql()`
-      INSERT INTO bot_hits (bot, family, path) VALUES (${b.bot}, ${b.family}, ${path})
-      ON CONFLICT (day, bot, path) DO UPDATE SET n = bot_hits.n + 1`
+    ds.writeDataPoint({ indexes: [b.bot.slice(0, 96)], blobs: [b.bot, b.family, path], doubles: [1] })
   } catch { /* a lost count is fine */ }
 }

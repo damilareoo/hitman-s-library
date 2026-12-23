@@ -1,6 +1,7 @@
 // lib/read/analytics.ts
 // What /admin/analytics shows, read from `hits` (our own counter), `vitals`
-// (page speed from the browser) and `bot_hits` (crawlers, counted at the edge).
+// (page speed from the browser) and crawlers, counted at the edge
+// (Analytics Engine, plus older counts in `bot_hits`: lib/read/bot-hits.ts).
 //
 // Two scopes narrow every figure:
 // - whose visits: people (no team cookie, the default), one teammate, or everyone.
@@ -12,6 +13,7 @@
 //   everything those visits did, so "Pages" under "Source: X" answers
 //   "what did people from X look at".
 import { getSql } from '@/lib/db'
+import { analyticsBotRows, mergeBotRows } from '@/lib/read/bot-hits'
 
 export const RANGES = [1, 7, 30, 90] as const
 export type Range = (typeof RANGES)[number]
@@ -422,24 +424,36 @@ v AS (
 /** Crawler page requests, counted by the Worker. Not narrowed by filters: bots have no visits. */
 async function loadBots(days: Range): Promise<Bots> {
   const empty: Bots = { total: { now: 0, before: 0 }, families: [], bots: [], pages: [] }
-  const sql = getSql()
   try {
-    const [bots, pages] = await Promise.all([
-      sql.query(`SELECT bot, family,
-          coalesce(sum(n) FILTER (WHERE day > current_date - $1::int), 0) AS now,
-          coalesce(sum(n) FILTER (WHERE day <= current_date - $1::int), 0) AS before
-        FROM bot_hits WHERE day > current_date - 2 * $1::int GROUP BY 1, 2 ORDER BY 3 DESC`, [days]) as Promise<any[]>,
-      sql.query(`SELECT path, sum(n) AS requests, count(DISTINCT bot) AS bots
-        FROM bot_hits WHERE day > current_date - $1::int GROUP BY 1 ORDER BY 2 DESC LIMIT 50`, [days]) as Promise<any[]>,
-    ])
-    const list = bots.map(r => ({ name: r.bot, family: r.family, requests: n(r.now), before: n(r.before) }))
+    // Counts before the move to Analytics Engine stay in Postgres (lib/read/bot-hits.ts).
+    const old = getSql().query(`SELECT bot, family, path,
+        coalesce(sum(n) FILTER (WHERE day > current_date - $1::int), 0) AS now,
+        coalesce(sum(n) FILTER (WHERE day <= current_date - $1::int), 0) AS before
+      FROM bot_hits WHERE day > current_date - 2 * $1::int GROUP BY 1, 2, 3`, [days])
+      .then(rows => (rows as any[]).map(r => ({ bot: r.bot, family: r.family, path: r.path, now: n(r.now), before: n(r.before) })), () => [])
+    const rows = mergeBotRows(await old, await analyticsBotRows(days))
+
+    const byBot = new Map<string, { name: string; family: string; requests: number; before: number }>()
+    const byPath = new Map<string, { path: string; requests: number; bots: Set<string> }>()
+    for (const r of rows) {
+      const b = byBot.get(r.bot) ?? { name: r.bot, family: r.family, requests: 0, before: 0 }
+      b.requests += r.now; b.before += r.before
+      byBot.set(r.bot, b)
+      if (r.now > 0) {
+        const p = byPath.get(r.path) ?? { path: r.path, requests: 0, bots: new Set<string>() }
+        p.requests += r.now; p.bots.add(r.bot)
+        byPath.set(r.path, p)
+      }
+    }
+    const list = [...byBot.values()].sort((x, y) => y.requests - x.requests)
     const fam = new Map<string, number>()
     for (const b of list) fam.set(b.family, (fam.get(b.family) ?? 0) + b.requests)
     return {
       total: { now: list.reduce((s, b) => s + b.requests, 0), before: list.reduce((s, b) => s + b.before, 0) },
       families: [...fam].map(([name, requests]) => ({ name, requests })).filter(f => f.requests > 0).sort((x, y) => y.requests - x.requests),
       bots: list.filter(b => b.requests > 0),
-      pages: pages.map(r => ({ path: r.path, requests: n(r.requests), bots: n(r.bots) })),
+      pages: [...byPath.values()].sort((x, y) => y.requests - x.requests).slice(0, 50)
+        .map(p => ({ path: p.path, requests: p.requests, bots: p.bots.size })),
     }
   } catch { return empty }
 }

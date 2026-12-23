@@ -411,7 +411,7 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 - **Framework:** Next.js 16 App Router (React 19)
 - **Styling:** Tailwind CSS v4
 - **Animations:** motion (Framer Motion v11)
-- **Hosting:** Cloudflare Workers via OpenNext. Every merge to `main` deploys through `.github/workflows/deploy.yml`; the repo is not connected to Vercel. HEAD requests (link checkers, uptime monitors) get the GET's answer without its body (`lib/edge/head.ts`). `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads. Pages built only from code stay fresh until the next deploy, library pages for 30 minutes and APIs for 5, then they are served stale while one request refreshes them.
+- **Hosting:** Cloudflare Workers via OpenNext. Every merge to `main` deploys through `.github/workflows/deploy.yml`; the repo is not connected to Vercel. HEAD requests (link checkers, uptime monitors) get the GET's answer without its body (`lib/edge/head.ts`). `cloudflare-worker.ts` answers repeat page and API reads from the edge cache before the Next server loads. Pages built only from code stay fresh until the next deploy; the home and about pages (they list the library) and APIs for 30 minutes; other pages for 6 hours. Then they are served stale while one request refreshes them. Every refresh queries Neon and keeps its compute awake for five minutes, so these windows are kept long to stay inside the free plan.
 - **Visit counter:** `/api/a` is answered in the Worker (`lib/beacon/ingest.ts`) without loading Next; speed numbers arrive as one batch per visit. Speed samples and crawler counts older than 200 days are pruned weekly by the re-check workflow (`scripts/prune-analytics.ts`)
 - **Database:** Neon PostgreSQL (serverless)
 - **Storage:** Vercel Blob (screenshots and thumbnails), the one Vercel service still in use. `lib/media.ts` already treats `media.hitmanslibrary.xyz` as ours, ready for a move to Cloudflare R2, but that host is not set up yet
@@ -432,6 +432,7 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage token (screenshots; the last Vercel service) |
 | `ADMIN_PASSWORD` | Passcode for `/admin`, and the bearer token for scripts |
 | `ADMIN_SESSION_SECRET` | Optional. Signs session cookies; falls back to `ADMIN_PASSWORD`. Set it so rotating the passcode does not invalidate the signing key |
+| `CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` | Read crawler counts from Analytics Engine for `/admin/analytics`. The token needs Account Analytics: Read. Without them the panel shows only the older counts in `bot_hits` |
 | `CRON_SECRET` | Bearer token for the cron routes. The weekly digest runs from the `cron/` worker; the nightly `/api/cron/backfill` is not scheduled on Cloudflare, because capture cannot run in a Worker (see `cron/worker.ts`) |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | PostHog project key. Needed at build time, or analytics stay off |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (Worker secrets). Without them the sheet offers email only |
@@ -470,8 +471,12 @@ visits apart from everyone else's.
 - Speed: `components/web-vitals.tsx` reports LCP, INP, CLS, FCP and TTFB from each
   page load (Next's own measuring code) to the same endpoint; rows live in `vitals`.
 - Crawlers never run the beacon, so the Worker counts them (`lib/edge/bot-count.ts`):
-  one upsert per crawler page request into `bot_hits`, grouped as Search, AI, Social
-  or Tools by `botOf()` in `lib/beacon/parse.ts`. Schema: `scripts/034-analytics-v2.sql`.
+  one data point per crawler page request in Cloudflare Analytics Engine (dataset
+  `hitman_bot_hits`, binding `BOT_HITS`), grouped as Search, AI, Social or Tools by
+  `botOf()` in `lib/beacon/parse.ts`. Never Postgres: each insert kept Neon awake for
+  five minutes and used up the free plan's compute. The admin reads them through the
+  Analytics Engine SQL API (`lib/read/bot-hits.ts`) and adds the older counts still
+  in `bot_hits` (schema: `scripts/034-analytics-v2.sql`).
 - `/admin/analytics` (admin session), laid out like Vercel's Web Analytics with
   Cloudflare's filters:
   - one row scopes the page: whose visits, `+ Filter` (page, entry or exit page,

@@ -29,7 +29,7 @@ import { securityHeaders, withSecurityHeaders } from './lib/edge/security-header
 import { matchOwnImage, imageHeaders } from './lib/edge/image-pass'
 import { httpsRedirect } from './lib/edge/https'
 import { headAsGet, withoutBody } from './lib/edge/head'
-import { botPath, countBot } from './lib/edge/bot-count'
+import { botPath, countBot, type BotDataset } from './lib/edge/bot-count'
 import { ingest } from './lib/beacon/ingest'
 import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders, type CacheState } from './lib/edge/edge-cache'
 
@@ -42,6 +42,8 @@ interface Env {
   DATABASE_URL?: string
   DEV_BYPASS?: string
   CSP_ENFORCE?: string
+  /** Analytics Engine dataset for crawler counts (lib/edge/bot-count.ts). */
+  BOT_HITS?: BotDataset
   [key: string]: unknown
 }
 
@@ -122,12 +124,9 @@ async function serve(request: Request, env: Env, ctx: Ctx): Promise<Response> {
     return ingest(request)
   }
   const res = await handle(request, env, ctx, url)
-  // Crawlers, counted after the answer has gone (lib/edge/bot-count.ts).
-  const crawled = env.DATABASE_URL ? botPath(request.method, url, request.headers) : null
-  if (crawled) {
-    shareEnv(env, 'DATABASE_URL')
-    ctx.waitUntil(countBot(request.headers.get('user-agent'), crawled))
-  }
+  // Crawlers, counted in Analytics Engine, never Neon (lib/edge/bot-count.ts).
+  const crawled = env.BOT_HITS ? botPath(request.method, url, request.headers) : null
+  if (crawled) countBot(env.BOT_HITS, request.headers.get('user-agent'), crawled)
   return withSecurityHeaders(res, securityHeaders({
     enforceCsp: env.CSP_ENFORCE === '1',
     previewOrigin: previewOriginFor(url),

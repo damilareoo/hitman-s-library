@@ -93,10 +93,11 @@ describe('freshSeconds', () => {
       expect(freshSeconds(p.startsWith('/api') ? 'api' : 'page', p)).toBe(KEEP_SECONDS)
     }
   })
-  test('library pages refresh within half an hour, APIs within five minutes', () => {
+  test('pages that list sites and APIs refresh within thirty minutes, others within six hours', () => {
     expect(freshSeconds('page', '/')).toBe(1800)
-    expect(freshSeconds('page', '/site/linear.app')).toBe(1800)
-    expect(freshSeconds('page', '/privacy-extra')).toBe(1800)
-    expect(freshSeconds('api', '/api/design/filter-advanced')).toBe(300)
+    expect(freshSeconds('page', '/about')).toBe(1800)
+    expect(freshSeconds('page', '/site/linear.app')).toBe(21600)
+    expect(freshSeconds('page', '/privacy-extra')).toBe(21600)
+    expect(freshSeconds('api', '/api/design/filter-advanced')).toBe(1800)
   })
 })
