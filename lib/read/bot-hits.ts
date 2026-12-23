@@ -1,9 +1,9 @@
 // lib/read/bot-hits.ts
-// Crawler counts for the admin. New counts live in Cloudflare Analytics Engine
-// (lib/edge/bot-count.ts), read through its SQL API with CF_ACCOUNT_ID and
-// CF_ANALYTICS_TOKEN (a token with Account Analytics: Read). Counts from before
-// the move are still in Postgres `bot_hits`; both are added together.
-import { BOT_DATASET } from '@/lib/edge/bot-count'
+// Crawler counts for the admin. New counts live in Cloudflare D1 (binding
+// BOT_DB, lib/edge/bot-count.ts), read through the Worker's own binding, so no
+// API token is needed. Counts from before the move are still in Neon's
+// `bot_hits`; both are added together.
+import type { BotDb } from '@/lib/edge/bot-count'
 
 /** One bot on one path: requests in the range, and in the range before it. */
 export interface BotRow { bot: string; family: string; path: string; now: number; before: number }
@@ -11,37 +11,38 @@ export interface BotRow { bot: string; family: string; path: string; now: number
 const n = (v: unknown) => Number(v) || 0
 const days = (d: number) => Math.max(1, Math.min(365, Math.floor(d)))
 
-export function analyticsSql(range: number): string {
-  const d = days(range)
-  return `SELECT blob1 AS bot, blob2 AS family, blob3 AS path,
-  sumIf(_sample_interval, timestamp > NOW() - INTERVAL '${d}' DAY) AS recent,
-  sumIf(_sample_interval, timestamp <= NOW() - INTERVAL '${d}' DAY) AS previous
-FROM ${BOT_DATASET}
-WHERE timestamp > NOW() - INTERVAL '${2 * d}' DAY
-GROUP BY bot, family, path
-LIMIT 10000
-FORMAT JSON`
+/** ISO date `d` days before `now` (UTC). */
+export function dayBefore(d: number, now = new Date()): string {
+  return new Date(now.getTime() - d * 86_400_000).toISOString().slice(0, 10)
 }
 
-/** Rows from Analytics Engine; [] when it is not configured or does not answer. */
-export async function analyticsBotRows(range: number, fetcher: typeof fetch = fetch): Promise<BotRow[]> {
-  const account = process.env.CF_ACCOUNT_ID
-  const token = process.env.CF_ANALYTICS_TOKEN
-  if (!account || !token) return []
+/** The BOT_DB binding when running inside the Worker, otherwise null. */
+async function botDb(): Promise<BotDb | null> {
   try {
-    const res = await fetcher(`https://api.cloudflare.com/client/v4/accounts/${account}/analytics_engine/sql`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: analyticsSql(range),
-    })
-    if (!res.ok) {
-      console.error('[bot-hits] analytics engine', res.status)
-      return []
-    }
-    const body = await res.json() as { data?: any[] }
-    return (body.data ?? []).map(r => ({ bot: String(r.bot), family: String(r.family), path: String(r.path), now: n(r.recent), before: n(r.previous) }))
+    const { getCloudflareContext } = await import('@opennextjs/cloudflare')
+    const env = getCloudflareContext().env as unknown as { BOT_DB?: BotDb }
+    return env.BOT_DB ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Rows from D1; [] when the binding is missing or the read fails. */
+export async function d1BotRows(range: number, db?: BotDb | null, now = new Date()): Promise<BotRow[]> {
+  const d = days(range)
+  const handle = db === undefined ? await botDb() : db
+  if (!handle) return []
+  const split = dayBefore(d, now)
+  try {
+    const { results } = await handle.prepare(
+      `SELECT bot, family, path,
+         sum(CASE WHEN day > ? THEN n ELSE 0 END) AS recent,
+         sum(CASE WHEN day <= ? THEN n ELSE 0 END) AS previous
+       FROM bot_hits WHERE day > ? GROUP BY bot, family, path`,
+    ).bind(split, split, dayBefore(2 * d, now)).all<any>()
+    return results.map(r => ({ bot: String(r.bot), family: String(r.family), path: String(r.path), now: n(r.recent), before: n(r.previous) }))
   } catch (err) {
-    console.error('[bot-hits] analytics engine', err)
+    console.error('[bot-hits] d1', err)
     return []
   }
 }

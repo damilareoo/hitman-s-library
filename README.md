@@ -432,7 +432,6 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob storage token (screenshots; the last Vercel service) |
 | `ADMIN_PASSWORD` | Passcode for `/admin`, and the bearer token for scripts |
 | `ADMIN_SESSION_SECRET` | Optional. Signs session cookies; falls back to `ADMIN_PASSWORD`. Set it so rotating the passcode does not invalidate the signing key |
-| `CF_ACCOUNT_ID`, `CF_ANALYTICS_TOKEN` | Read crawler counts from Analytics Engine for `/admin/analytics`. The token needs Account Analytics: Read. Without them the panel shows only the older counts in `bot_hits` |
 | `CRON_SECRET` | Bearer token for the cron routes. The weekly digest runs from the `cron/` worker; the nightly `/api/cron/backfill` is not scheduled on Cloudflare, because capture cannot run in a Worker (see `cron/worker.ts`) |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | PostHog project key. Needed at build time, or analytics stay off |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in (Worker secrets). Without them the sheet offers email only |
@@ -471,12 +470,12 @@ visits apart from everyone else's.
 - Speed: `components/web-vitals.tsx` reports LCP, INP, CLS, FCP and TTFB from each
   page load (Next's own measuring code) to the same endpoint; rows live in `vitals`.
 - Crawlers never run the beacon, so the Worker counts them (`lib/edge/bot-count.ts`):
-  one data point per crawler page request in Cloudflare Analytics Engine (dataset
-  `hitman_bot_hits`, binding `BOT_HITS`), grouped as Search, AI, Social or Tools by
-  `botOf()` in `lib/beacon/parse.ts`. Never Postgres: each insert kept Neon awake for
-  five minutes and used up the free plan's compute. The admin reads them through the
-  Analytics Engine SQL API (`lib/read/bot-hits.ts`) and adds the older counts still
-  in `bot_hits` (schema: `scripts/034-analytics-v2.sql`).
+  one upsert per crawler page request into Cloudflare D1 (database `hitman-bot-hits`,
+  binding `BOT_DB`, schema `d1/001-bot-hits.sql`), grouped as Search, AI, Social or
+  Tools by `botOf()` in `lib/beacon/parse.ts`. Never Neon: each insert kept Neon awake
+  for five minutes and used up the free plan's compute. The admin reads D1 through the
+  Worker's binding (`lib/read/bot-hits.ts`, no API token) and adds the older counts
+  still in Neon's `bot_hits` (schema: `scripts/034-analytics-v2.sql`).
 - `/admin/analytics` (admin session), laid out like Vercel's Web Analytics with
   Cloudflare's filters:
   - one row scopes the page: whose visits, `+ Filter` (page, entry or exit page,

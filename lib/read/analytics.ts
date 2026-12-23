@@ -1,7 +1,7 @@
 // lib/read/analytics.ts
 // What /admin/analytics shows, read from `hits` (our own counter), `vitals`
 // (page speed from the browser) and crawlers, counted at the edge
-// (Analytics Engine, plus older counts in `bot_hits`: lib/read/bot-hits.ts).
+// (Cloudflare D1, plus older counts in Neon's `bot_hits`: lib/read/bot-hits.ts).
 //
 // Two scopes narrow every figure:
 // - whose visits: people (no team cookie, the default), one teammate, or everyone.
@@ -13,7 +13,7 @@
 //   everything those visits did, so "Pages" under "Source: X" answers
 //   "what did people from X look at".
 import { getSql } from '@/lib/db'
-import { analyticsBotRows, mergeBotRows } from '@/lib/read/bot-hits'
+import { d1BotRows, mergeBotRows } from '@/lib/read/bot-hits'
 
 export const RANGES = [1, 7, 30, 90] as const
 export type Range = (typeof RANGES)[number]
@@ -425,13 +425,13 @@ v AS (
 async function loadBots(days: Range): Promise<Bots> {
   const empty: Bots = { total: { now: 0, before: 0 }, families: [], bots: [], pages: [] }
   try {
-    // Counts before the move to Analytics Engine stay in Postgres (lib/read/bot-hits.ts).
+    // Counts before the move to D1 stay in Postgres (lib/read/bot-hits.ts).
     const old = getSql().query(`SELECT bot, family, path,
         coalesce(sum(n) FILTER (WHERE day > current_date - $1::int), 0) AS now,
         coalesce(sum(n) FILTER (WHERE day <= current_date - $1::int), 0) AS before
       FROM bot_hits WHERE day > current_date - 2 * $1::int GROUP BY 1, 2, 3`, [days])
       .then(rows => (rows as any[]).map(r => ({ bot: r.bot, family: r.family, path: r.path, now: n(r.now), before: n(r.before) })), () => [])
-    const rows = mergeBotRows(await old, await analyticsBotRows(days))
+    const rows = mergeBotRows(await old, await d1BotRows(days))
 
     const byBot = new Map<string, { name: string; family: string; requests: number; before: number }>()
     const byPath = new Map<string, { path: string; requests: number; bots: Set<string> }>()
