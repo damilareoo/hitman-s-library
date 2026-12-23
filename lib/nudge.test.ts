@@ -35,24 +35,35 @@ describe('nudge memory', () => {
     expect(n.openedSites()).toHaveLength(20)
   })
 
-  test('Pro comes back after a day, the digest after two weeks; signing up settles the digest', () => {
+  test('the digest comes back after two weeks; a closed Pro card has no lasting break', () => {
     const before = Date.now()
     n.snooze('pro')
-    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.pro)
-    expect(n.nudgeState().proUntil).toBeLessThan(before + 2 * n.SNOOZE_MS.pro)
+    expect((n.nudgeState() as any).proUntil).toBeUndefined()
     n.snooze('email')
     expect(n.nudgeState().emailUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.email)
     n.markEmailDone()
     expect(n.nudgeState().emailDone).toBe(true)
-    expect(n.nudgeState().proUntil).toBeGreaterThanOrEqual(before + n.SNOOZE_MS.pro)
   })
 
-  test('one per visit', () => {
-    expect(n.shownThisVisit()).toBeNull()
+  test('each card shows at most once per visit', () => {
+    expect(n.shownThisVisit()).toEqual([])
+    n.markShown('pro')
+    n.markShown('pro')
     n.markShown('email')
-    expect(n.shownThisVisit()).toBe('email')
+    expect(n.shownThisVisit()).toEqual(['pro', 'email'])
   })
 
+  test('an older page\'s single stored kind still reads', () => {
+    session.setItem('hl:nudge:visit', JSON.stringify('email'))
+    expect(n.shownThisVisit()).toEqual(['email'])
+  })
+
+  test('opens are counted per visit', () => {
+    n.recordOpen(1); n.recordOpen(2); n.recordOpen(1)
+    expect(n.visitOpens()).toBe(3)
+    session.clear()
+    expect(n.visitOpens()).toBe(0)
+  })
   test('a later visit counts as returning; the first does not', () => {
     const s = n.nudgeState()
     expect(n.returning(s, Date.now())).toBe(false)
@@ -71,5 +82,52 @@ describe('nudge memory', () => {
     expect(() => { n.recordOpen(1); n.snooze('email'); n.nudgeState() }).not.toThrow()
     expect(n.openedSites()).toEqual([])
     ;(globalThis as any).window.localStorage = local
+  })
+})
+
+describe('pickNudge', () => {
+  const base = { signedIn: false, pro: false, deep: false, paneOpen: false }
+  const open = (k: number) => { for (let i = 1; i <= k; i++) n.recordOpen(i) }
+  const T = 1_800_000_000_000
+
+  test('Pro shows to signed-out visitors after three opens, not before', () => {
+    open(2)
+    expect(n.pickNudge({ ...base, now: T })).toBeNull()
+    open(1)
+    expect(n.pickNudge({ ...base, now: T })).toBe('pro')
+  })
+
+  test('never over an open site panel, never for Pro members', () => {
+    open(3)
+    expect(n.pickNudge({ ...base, paneOpen: true, now: T })).toBeNull()
+    expect(n.pickNudge({ ...base, signedIn: true, pro: true, now: T })).toBeNull()
+  })
+
+  test('Pro once per visit; a new visit can show it again', () => {
+    open(3)
+    n.markShown('pro', T)
+    expect(n.pickNudge({ ...base, now: T + 10 * n.BETWEEN_MS })).toBeNull()
+    session.clear()
+    open(3)
+    expect(n.pickNudge({ ...base, now: T })).toBe('pro')
+  })
+
+  test('Pro comes before the digest; the digest follows a minute later', () => {
+    open(3)
+    const member = { ...base, signedIn: true, deep: true }
+    expect(n.pickNudge({ ...member, now: T })).toBe('pro')
+    n.markShown('pro', T)
+    expect(n.pickNudge({ ...member, now: T + 1000 })).toBeNull()
+    expect(n.pickNudge({ ...member, now: T + n.BETWEEN_MS })).toBe('email')
+  })
+
+  test('the digest: members only, deep scroll, some taste, not while snoozed', () => {
+    const member = { ...base, signedIn: true, deep: true, pro: true }
+    expect(n.pickNudge({ ...member, now: T })).toBeNull()          // no taste yet
+    expect(n.pickNudge({ ...member, hearts: 1, now: T })).toBe('email')
+    expect(n.pickNudge({ ...base, deep: true, hearts: 1, now: T })).toBeNull() // signed out
+    expect(n.pickNudge({ ...member, deep: false, hearts: 1, now: T })).toBeNull()
+    n.snooze('email')
+    expect(n.pickNudge({ ...member, hearts: 1 })).toBeNull()
   })
 })

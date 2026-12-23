@@ -86,6 +86,16 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 const changelog: ChangelogRelease[] = [
   {
     date: '2026-12-23',
+    title: 'Pro, Sooner',
+    items: [
+      { type: 'improved', author: 'damilare', text: 'The Pro card now reaches everyone browsing, signed in or not' },
+      { type: 'improved', author: 'damilare', text: 'Pro shows up after you open three sites, built from their colours' },
+      { type: 'improved', author: 'damilare', text: 'Closing the Pro card hides it for this visit only, not a whole day' },
+      { type: 'fixed', author: 'damilare', text: 'Local development no longer stops when the analytics key is missing' },
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Steadier Library',
     items: [
       { type: 'improved', author: 'damilare', text: 'Pages are kept ready for longer, so the library stays up on quiet nights' },
