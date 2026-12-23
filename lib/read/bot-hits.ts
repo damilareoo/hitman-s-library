@@ -14,8 +14,8 @@ const days = (d: number) => Math.max(1, Math.min(365, Math.floor(d)))
 export function analyticsSql(range: number): string {
   const d = days(range)
   return `SELECT blob1 AS bot, blob2 AS family, blob3 AS path,
-  SUM(IF(timestamp > NOW() - INTERVAL '${d}' DAY, _sample_interval, 0)) AS now,
-  SUM(IF(timestamp <= NOW() - INTERVAL '${d}' DAY, _sample_interval, 0)) AS before
+  sumIf(_sample_interval, timestamp > NOW() - INTERVAL '${d}' DAY) AS recent,
+  sumIf(_sample_interval, timestamp <= NOW() - INTERVAL '${d}' DAY) AS previous
 FROM ${BOT_DATASET}
 WHERE timestamp > NOW() - INTERVAL '${2 * d}' DAY
 GROUP BY bot, family, path
@@ -39,7 +39,7 @@ export async function analyticsBotRows(range: number, fetcher: typeof fetch = fe
       return []
     }
     const body = await res.json() as { data?: any[] }
-    return (body.data ?? []).map(r => ({ bot: String(r.bot), family: String(r.family), path: String(r.path), now: n(r.now), before: n(r.before) }))
+    return (body.data ?? []).map(r => ({ bot: String(r.bot), family: String(r.family), path: String(r.path), now: n(r.recent), before: n(r.previous) }))
   } catch (err) {
     console.error('[bot-hits] analytics engine', err)
     return []

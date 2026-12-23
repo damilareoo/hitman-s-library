@@ -7,6 +7,7 @@ test('the query reads twice the range and splits it in two', () => {
   expect(q).toContain("INTERVAL '14' DAY")
   expect(q).toContain("INTERVAL '7' DAY")
   expect(q).toContain('FROM hitman_bot_hits')
+  expect(q).toContain('sumIf(_sample_interval')
   expect(analyticsSql(9999)).toContain("INTERVAL '365' DAY")
 })
 
@@ -32,7 +33,7 @@ test('no account or token: nothing is fetched', async () => {
 test('reads Analytics Engine rows, and a failed answer gives none', async () => {
   process.env.CF_ACCOUNT_ID = 'acc'
   process.env.CF_ANALYTICS_TOKEN = 'tok'
-  const ok = async () => new Response(JSON.stringify({ data: [{ bot: 'GPTBot', family: 'AI', path: '/pro', now: '4', before: '1' }] }))
+  const ok = async () => new Response(JSON.stringify({ data: [{ bot: 'GPTBot', family: 'AI', path: '/pro', recent: '4', previous: '1' }] }))
   expect(await analyticsBotRows(7, ok as any)).toEqual([{ bot: 'GPTBot', family: 'AI', path: '/pro', now: 4, before: 1 }])
   const bad = async () => new Response('nope', { status: 403 })
   expect(await analyticsBotRows(7, bad as any)).toEqual([])
