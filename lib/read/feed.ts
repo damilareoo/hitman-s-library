@@ -2,6 +2,7 @@
 // The newest sites as plain facts, for /feed.xml: name, page, palette, fonts,
 // card. Feed readers, automations and posting bots read it; every value is
 // measured, so anything written from it is true.
+import { fontName } from '@/lib/font-name'
 import { getSql } from '@/lib/db'
 import { cleanTitle } from '@/lib/clean-title'
 import { siteSlug } from '@/lib/site-slug'
@@ -17,12 +18,6 @@ export interface FeedItem {
 }
 
 const NOT_A_FONT = /^(true|false|null|undefined|inherit|initial|unset|normal|none|serif|sans-serif|monospace|system-ui|ui-sans-serif|ui-serif|ui-monospace)$/i
-
-/** "suisseIntl" → "Suisse Intl"; "fontSeasonSans" → "Season Sans". */
-export function prettyFont(family: string): string {
-  const spaced = family.replace(/_+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().replace(/^font\s+(?=\S+\s+\S)/i, '')
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1)
-}
 
 export async function loadFeed(limit = 30): Promise<FeedItem[]> {
   const sql = getSql()
@@ -47,7 +42,7 @@ export async function loadFeed(limit = 30): Promise<FeedItem[]> {
   const colorsBy = group(colors as any[], r => r)
   const fontsBy = group(fonts as any[], r => {
     const family = String(r.font_family ?? '').replace(/^["']|["']$/g, '').trim()
-    return family.length >= 2 && !NOT_A_FONT.test(family) ? { role: r.role as string, family: prettyFont(family) } : null
+    return family.length >= 2 && !NOT_A_FONT.test(family) ? { role: r.role as string, family: fontName(family) } : null
   })
   return (sites as any[]).map(s => {
     const seen = new Set<string>()

@@ -88,6 +88,10 @@ const changelog: ChangelogRelease[] = [
     date: '2026-12-23',
     title: 'Pro, Sooner',
     items: [
+      { type: 'fixed', author: 'damilare', text: 'Font names read properly, like Favorit Mono, instead of garbled build names' },
+      { type: 'fixed', author: 'damilare', text: 'Refine finds a font by its real name, whatever the site called it' },
+      { type: 'fixed', author: 'damilare', text: 'On phones the Pro card says touch, not hover' },
+      { type: 'fixed', author: 'damilare', text: 'The Pro price sits next to its billing period without a gap' },
       { type: 'improved', author: 'damilare', text: 'The Pro card now reaches everyone browsing, signed in or not' },
       { type: 'improved', author: 'damilare', text: 'Pro shows up after you open three sites, built from their colours' },
       { type: 'improved', author: 'damilare', text: 'Closing the Pro card hides it for this visit only, not a whole day' },

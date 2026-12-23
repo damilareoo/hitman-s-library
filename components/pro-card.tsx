@@ -68,7 +68,7 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
             <>
               <div className="mt-5 flex items-end justify-between gap-3">
                 <p className="flex items-baseline gap-1">
-                  <span className="text-[26px] font-[640] tracking-[-0.03em] text-ink min-w-[3ch]">{price}</span>
+                  <span className="text-[26px] font-[640] tracking-[-0.03em] text-ink tabular-nums">{price}</span>
                   <span className="text-[13px] text-ink-3">/ {interval === 'month' ? 'month' : 'year'}</span>
                 </p>
                 <div role="radiogroup" aria-label="Billing" className="flex gap-1.5 pb-1">

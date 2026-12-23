@@ -13,6 +13,7 @@ import { SIMILAR_ENABLED } from '@/lib/drift'
 import { UNSORTED, displayKind } from '@/lib/categories'
 import { TasteSignup } from '@/components/taste-signup'
 import { ProNudge } from '@/components/pro-nudge'
+import { fontName } from '@/lib/font-name'
 import { NUDGE_EVENT, nudgeState, snooze, takeNudge, type NudgeKind } from '@/lib/nudge'
 import { useCollections, deleteCollection } from '@/lib/collections'
 import { FAVORITES_EVENT } from '@/lib/account-client'
@@ -224,7 +225,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   // suggestions (system fallbacks are not choices anyone makes).
   const refineFonts = useMemo(() => {
     const n = new Map<string, number>()
-    for (const d of designs) for (const f of d.typography ?? []) if (f && !isSystemFont(f)) n.set(f, (n.get(f) ?? 0) + 1)
+    for (const d of designs) for (const raw of d.typography ?? []) { if (!raw || isSystemFont(raw)) continue; const f = fontName(raw); n.set(f, (n.get(f) ?? 0) + 1) }
     return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([f]) => f).slice(0, 40)
   }, [designs])
   const [headerColors] = useState(() => initialDesigns.slice(0, 40).flatMap(d => d.colors ?? []))
