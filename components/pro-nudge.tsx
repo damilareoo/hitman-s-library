@@ -21,6 +21,8 @@ import { openedSites } from '@/lib/nudge'
 export function ProNudge({ onClose }: { onClose: (how: 'dismissed' | 'clicked') => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const ids = useRef(openedSites().slice(-40).reverse()).current
+  // Phones can't hover; say what works there.
+  const canHover = useRef(typeof window === 'undefined' || matchMedia('(hover: hover)').matches).current
 
   // The popover contract: Esc or a click outside closes it.
   useEffect(() => {
@@ -53,7 +55,7 @@ export function ProNudge({ onClose }: { onClose: (how: 'dismissed' | 'clicked') 
         <ProMark ids={ids.length ? ids : undefined} label={ids.length ? 'Pro, built from the colours of the sites you opened' : undefined} />
         <div className="grid gap-1">
           <p className={CARD.title}>{ids.length ? 'Built from the sites you opened' : 'Every style in the library'}</p>
-          <p className={CARD.body}>Hover to look closer. Drag a square out to copy it. Pro searches the whole library by colour and font like this.</p>
+          <p className={CARD.body}>{canHover ? 'Hover' : 'Touch it'} to look closer. Drag a square out to copy it. Pro searches the whole library by colour and font like this.</p>
         </div>
       </div>
       <div className={CARD.foot}>

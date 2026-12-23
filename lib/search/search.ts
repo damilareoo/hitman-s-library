@@ -6,6 +6,7 @@
 // subtractions per query and nothing heavier.
 import { hexToOklab, contrastRatio } from '@/lib/tokens/color'
 import { isSystemFont, isSerif, isMono, isSans } from '@/lib/tokens/font-kind'
+import { fontName } from '@/lib/font-name'
 
 type Lab = [number, number, number]
 /** labs: each colour in OKLab, worked out once when the index is built (and cached with it). */
@@ -21,7 +22,9 @@ export const MAX_PALETTE = 6
 export function buildSearchIndex(designs: { id: string | number; colors: string[]; typography: string[] }[]): SearchEntry[] {
   return designs.map(d => {
     const colors = d.colors.map(c => HEX.exec((c ?? '').trim())).filter((m): m is RegExpExecArray => !!m).map(m => '#' + m[1].toLowerCase())
-    const fonts = d.typography.map(f => (f ?? '').trim()).filter(f => f.length > 1 && !NOT_A_FONT.has(f.toLowerCase()) && !isSystemFont(f))
+    const stored = d.typography.map(f => (f ?? '').trim()).filter(f => f.length > 1 && !NOT_A_FONT.has(f.toLowerCase()) && !isSystemFont(f))
+    // The readable name too (lib/font-name.ts), so "Favorit Mono" finds __favoritMono_f9aea8.
+    const fonts = [...new Set([...stored, ...stored.map(fontName)])]
     // Colours come largest area first: the background, then the colour that
     // covers most of what sits on it (usually the text). Measuring against the
     // best-reading colour instead let nearly every site pass, since almost all

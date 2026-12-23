@@ -1,4 +1,5 @@
 'use client'
+import { fontName } from '@/lib/font-name'
 
 import { useEffect, useState } from 'react'
 
@@ -128,7 +129,7 @@ export function TypeSpecimenCard({ typography, index }: { typography: Typography
           color: 'var(--foreground)',
         }}
       >
-        {typography.font_family}
+        {fontName(typography.font_family)}
         {provider && (
           <span className="font-sans text-[14px] tracking-[0.01em] text-ink-4">
             {' '}by{' '}
