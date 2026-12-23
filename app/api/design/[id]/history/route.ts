@@ -9,6 +9,7 @@ import { getSql } from '@/lib/db'
 import { getSiteHistory } from '@/lib/extraction-history'
 import { DRIFT_ENABLED, driftBetween } from '@/lib/drift'
 import { toHttps } from '@/lib/secure-url'
+import { liveCapture } from '@/lib/media'
 import { isConfirmedRedesign } from '@/lib/drift'
 import { currentUser, NO_STORE } from '@/lib/auth/request'
 import { proAccess } from '@/lib/pro/tries'
@@ -20,8 +21,9 @@ function publicSnapshot(s: Awaited<ReturnType<typeof getSiteHistory>>[number]) {
   return {
     id: s.id,
     captured_at: s.captured_at,
-    screenshot_url: toHttps(s.screenshot_url),
-    mobile_screenshot_url: toHttps(s.mobile_screenshot_url),
+    // Older snapshots point at the blocked Blob store: show "no capture", not a broken image.
+    screenshot_url: liveCapture(toHttps(s.screenshot_url)),
+    mobile_screenshot_url: liveCapture(toHttps(s.mobile_screenshot_url)),
     palette: s.palette,
     typography: s.typography,
     extractor_version: s.extractor_version ?? null,

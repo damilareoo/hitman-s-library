@@ -4,36 +4,34 @@
 // Refine demo). The colours are fixed so the demo shows Pro working without
 // opening Pro search to everyone.
 import { getSql } from '@/lib/db'
+import { driftBetween, isConfirmedRedesign } from '@/lib/drift'
+import { liveCapture } from '@/lib/media'
+import { fontName } from '@/lib/font-name'
 import { trendsCached } from '@/lib/trends/load'
-import { findings } from '@/lib/email/trends-briefing'
+import { strongestFinding } from '@/lib/email/trends-briefing'
 import { searchIndexCached } from '@/lib/search/load'
 import { searchIndex } from '@/lib/search/search'
 import { cleanTitle } from '@/lib/clean-title'
 import { siteSlug } from '@/lib/site-slug'
+import { shortName } from '@/lib/short-name'
+import { DEMO_COLOURS } from '@/lib/search/demo-colours'
 
-export const DEMO_COLOURS = [
-  { hex: '#ff4f00', name: 'Vermilion' },
-  { hex: '#2f5bff', name: 'Cobalt' },
-  { hex: '#1f8a4c', name: 'Green' },
-  { hex: '#f2c94c', name: 'Yellow' },
-  { hex: '#7c3aed', name: 'Violet' },
-] as const
 
 export interface DemoSite { slug: string; name: string; image: string }
 export interface DemoColour { hex: string; name: string; total: number; sites: DemoSite[] }
-export interface ProSample { trends: string[]; demo: DemoColour[] }
+/** A real redesign the library caught: what the colours and type became. */
+export interface DemoRedesign {
+  slug: string
+  name: string
+  /** When the new look was found (ISO). */
+  at: string
+  before: { colors: string[]; fonts: string[] }
+  after: { colors: string[]; fonts: string[]; capture: string | null }
+}
+export interface ProSample { trends: string[]; demo: DemoColour[]; redesign: DemoRedesign | null }
 
 const PER_COLOUR = 6
 
-/** "Funner | Professional…" → "Funner": the name before a title's separator. */
-export function shortName(title: string, url = ''): string {
-  const name = title.split(/\s+[|·—–:-]\s+/)[0].trim()
-  // A page title, not a name ("Homepage"): the address reads better.
-  if (!name || /^(home|homepage|home page|index|welcome|untitled)$/i.test(name)) {
-    try { return new URL(url).hostname.replace(/^www\./, '') } catch { return name || title }
-  }
-  return name
-}
 
 export async function loadDemo(): Promise<DemoColour[]> {
   const index = await searchIndexCached()
@@ -53,10 +51,55 @@ export async function loadDemo(): Promise<DemoColour[]> {
   })).filter(c => c.sites.length >= 3)
 }
 
+const hexes = (p: unknown): string[] =>
+  (Array.isArray(p) ? p : []).map((c: any) => String(c?.hex ?? '').toLowerCase()).filter(h => /^#[0-9a-f]{6}$/.test(h))
+const families = (t: unknown): string[] =>
+  [...new Set((Array.isArray(t) ? t : []).map((x: any) => fontName(String(x?.fontFamily ?? ''))).filter(f => f.length > 1))]
+
+/**
+ * The clearest redesign on record from the last ninety days: a confirmed one
+ * (lib/drift.ts) where the typeface changed name and most of the palette
+ * turned over. One query for every site with two or more checks.
+ */
+export async function loadRedesign(): Promise<DemoRedesign | null> {
+  const rows = await getSql()`
+    SELECT eh.site_id, eh.captured_at, eh.screenshot_url, eh.palette, eh.typography, eh.screenshot_hash,
+           ds.source_url, ds.source_name
+    FROM extraction_history eh JOIN design_sources ds ON ds.id = eh.site_id
+    WHERE eh.site_id IN (SELECT site_id FROM extraction_history GROUP BY 1 HAVING count(*) >= 2)
+      AND ds.screenshot_url IS NOT NULL
+    ORDER BY eh.site_id, eh.captured_at, eh.id` as any[]
+  const since = Date.now() - 90 * 86_400_000
+  let best: { score: number; r: DemoRedesign } | null = null
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i]
+    if (a.site_id !== b.site_id || new Date(b.captured_at).getTime() < since) continue
+    const pa = Array.isArray(a.palette) ? a.palette : [], pb = Array.isArray(b.palette) ? b.palette : []
+    const ta = Array.isArray(a.typography) ? a.typography : [], tb = Array.isArray(b.typography) ? b.typography : []
+    const d = driftBetween({ palette: pa, typography: ta, screenshotHash: a.screenshot_hash }, { palette: pb, typography: tb, screenshotHash: b.screenshot_hash })
+    if (!isConfirmedRedesign(d)) continue
+    const before = { colors: hexes(pa).slice(0, 6), fonts: families(ta).slice(0, 2) }
+    const after = { colors: hexes(pb).slice(0, 6), fonts: families(tb).slice(0, 2), capture: liveCapture(b.screenshot_url) }
+    // A rename (Lausanne → TWK Lausanne) is not a new face.
+    const newFace = after.fonts.some(f => !before.fonts.some(g => g.toLowerCase().includes(f.toLowerCase()) || f.toLowerCase().includes(g.toLowerCase())))
+    if (!newFace || before.colors.length < 3 || after.colors.length < 3) continue
+    // Show only the faces that changed: one kept on both sides is not news.
+    const kept = (f: string, list: string[]) => list.some(g => g.toLowerCase() === f.toLowerCase())
+    const gone = before.fonts.filter(f => !kept(f, after.fonts)), came = after.fonts.filter(f => !kept(f, before.fonts))
+    if (gone.length && came.length) { before.fonts = gone; after.fonts = came }
+    const score = d.paletteTurnover + (after.capture ? 0.2 : 0)
+    if (!best || score > best.score) {
+      best = { score, r: { slug: siteSlug(b.source_url), name: shortName(cleanTitle(b.source_name, b.source_url), b.source_url), at: new Date(b.captured_at).toISOString(), before, after } }
+    }
+  }
+  return best?.r ?? null
+}
+
 export async function loadProSample(): Promise<ProSample> {
-  const [trends, demo] = await Promise.all([
-    trendsCached().then(findings).catch(() => [] as string[]),
+  const [trends, demo, redesign] = await Promise.all([
+    trendsCached().then(t => { const f = strongestFinding(t); return f ? [f] : [] }).catch(() => [] as string[]),
     loadDemo().catch(() => [] as DemoColour[]),
+    loadRedesign().catch(() => null),
   ])
-  return { trends, demo }
+  return { trends, demo, redesign }
 }

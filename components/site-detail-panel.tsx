@@ -314,6 +314,7 @@ export function SiteDetailPanel({ variant = 'desktop', sourceId, metadata, initi
           variant={variant}
           colorsCount={data?.colors.length}
           typeCount={data?.typography.length}
+          proLocked={account.status !== 'loading' && !account.pro}
         />
       </div>
 

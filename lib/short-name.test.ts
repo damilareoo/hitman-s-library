@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { shortName } from './pro-sample'
+import { shortName } from '@/lib/short-name'
 
 test('a site title shortens to its name', () => {
   expect(shortName('Funner | Professional design tools')).toBe('Funner')

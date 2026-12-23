@@ -2,7 +2,7 @@
 // Under the Pro card. Members get their AI tools card and a way into Trends.
 // Everyone else sees what Pro does, from real library data: a palette search
 // already run on today's library (pick a colour, see who uses it), this
-// month's strongest trend, and what Watch and History do. Each is one card with the shared anatomy.
+// month's strongest trend, and a real redesign the weekly check caught. Each is one card with the shared anatomy.
 'use client'
 
 import Link from 'next/link'
@@ -11,6 +11,7 @@ import { CARD } from '@/components/member-card'
 import { useAccount } from '@/lib/account-client'
 import { AiToolsCard } from '@/components/ai-tools-card'
 import { RefineDemo } from '@/components/refine-demo'
+import { RedesignProof } from '@/components/redesign-proof'
 import type { ProSample } from '@/lib/read/pro-sample'
 
 function Sample({ title, children, foot }: { title: string; children: React.ReactNode; foot?: React.ReactNode }) {
@@ -56,10 +57,12 @@ export function ProExtras({ sample }: { sample: ProSample }) {
         </Sample>
       )}
 
-      <Sample title="Watch and History">
-        <p className={CARD.title}>Know when a site redesigns</p>
-        <p className={CARD.body + ' mt-1'}>Watch any site and get an email with its before and after. Every site is re-checked weekly, and each new look is kept in its History tab.</p>
-      </Sample>
+      {sample.redesign ? <RedesignProof r={sample.redesign} /> : (
+        <Sample title="Watch and History">
+          <p className={CARD.title}>Know when a site redesigns</p>
+          <p className={CARD.body + ' mt-1'}>Watch any site and get an email with its before and after. Every site is re-checked weekly, and each new look is kept in its History tab.</p>
+        </Sample>
+      )}
 
     </div>
   )
