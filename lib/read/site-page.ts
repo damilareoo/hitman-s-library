@@ -10,6 +10,7 @@ import { nameColors } from '@/lib/tokens/roles'
 import { kitFonts } from '@/lib/tokens/files'
 import { displayKind, UNSORTED } from '@/lib/categories'
 import { getDomain } from '@/lib/get-domain'
+import { fontName } from '@/lib/font-name'
 import { siteName, shortName } from '@/lib/short-name'
 
 export { siteName, shortName }
@@ -67,7 +68,7 @@ export function describeSite(s: SitePage): string {
   const parts: string[] = []
   const roles = (['background', 'text', 'accent'] as const).map(r => [r, by(r)] as const).filter(([, h]) => h)
   if (roles.length) parts.push(roles.map(([r, h]) => `${r} ${h}`).join(', ').replace(/^./, c => c.toUpperCase()) + '.')
-  const families = [...new Set(s.fonts.map(f => f.family))]
+  const families = [...new Set(s.fonts.map(f => fontName(f.family)))]
   if (families.length) parts.push(`Set in ${families.slice(0, 2).join(' and ')}.`)
   return parts.join(' ')
 }

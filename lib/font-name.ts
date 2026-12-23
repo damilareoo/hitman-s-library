@@ -26,5 +26,7 @@ export function fontName(raw: string): string {
     s = s.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^([A-Z]{2,3})(?=[A-Z][a-z])/, '$1 ')
   }
   s = s.replace(/\s{2,}/g, ' ').trim()
+  // A weight in the family name ("Matter Regular") is not part of the name.
+  if (/\s/.test(s)) s = s.replace(/\s+(regular|book|roman|normal|medium|light|semibold|semi bold|bold)$/i, '')
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : raw
 }

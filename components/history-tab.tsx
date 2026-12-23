@@ -5,6 +5,7 @@
 // says what changed from the one before. Nothing to drag or pick.
 'use client'
 
+import { fontName } from '@/lib/font-name'
 import { useState, useEffect } from 'react'
 import { Spinner } from './ui/spinner'
 import { BTN, CARD } from './member-card'
@@ -173,9 +174,9 @@ function ChangeLine({ change }: { change: LookChange }) {
       {change.fonts.map(f => (
         <p key={f.role}>
           <span className="text-ink-4 mr-1 capitalize">{f.role}</span>{' '}
-          <span className="text-ink-4">{f.before ?? 'None'}</span>
+          <span className="text-ink-4">{f.before ? fontName(f.before) : 'None'}</span>
           <span aria-hidden="true" className="text-ink-4"> → </span><span className="sr-only"> to </span>
-          <span className="text-ink">{f.after ?? 'None'}</span>
+          <span className="text-ink">{f.after ? fontName(f.after) : 'None'}</span>
         </p>
       ))}
     </div>
