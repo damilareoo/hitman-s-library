@@ -86,6 +86,16 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 const changelog: ChangelogRelease[] = [
   {
     date: '2026-12-23',
+    title: 'Pro, Shown Not Told',
+    items: [
+      { type: 'new', author: 'damilare', text: 'The Pro page lets you pick a colour and see the sites that use it' },
+      { type: 'improved', author: 'damilare', text: 'Redesign alerts now live in each site’s History tab, not the Save menu' },
+      { type: 'improved', author: 'damilare', text: 'A new site’s History says when tracking began and what comes next' },
+      { type: 'improved', author: 'damilare', text: 'The Pro card leads with cancel any time; payment terms sit by the price' },
+    ],
+  },
+  {
+    date: '2026-12-23',
     title: 'Pro, Sooner',
     items: [
       { type: 'fixed', author: 'damilare', text: 'Font names read properly, like Favorit Mono, instead of garbled build names' },

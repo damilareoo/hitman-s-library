@@ -1,6 +1,6 @@
 // components/watch-button.tsx
-// Watch a site for redesigns: one row at the foot of the panel's Save menu,
-// beside the sets, drawn like them. Pro members tick it on any site. A free
+// Watch a site for redesigns: one row in the site's History tab, where each
+// new look lands (components/history-tab.tsx). Pro members tick it on any site. A free
 // account's first watch is its free try; a second site opens the Pro offer
 // beside the row. Signed out, the row signs you in and then watches the site.
 'use client'

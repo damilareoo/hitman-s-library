@@ -20,7 +20,7 @@ import { EASE, DUR, MENU } from '@/lib/motion'
 import type { Design } from './design-card'
 import { fetchDetail, getCachedDetail } from '@/lib/detail-cache'
 import { useAccount, openSignIn } from '@/lib/account-client'
-import { WatchRow, useResumeWatch } from '@/components/watch-button'
+import { useResumeWatch } from '@/components/watch-button'
 import { track } from '@/lib/analytics'
 interface ColorRow { hex_value: string; oklch: string | null; area_share: number | null }
 interface TypographyRow { font_family: string; role: string; google_fonts_url: string | null; primary_weight: number | null; sample_size_px?: number | null; sample_line_height?: string | null }
@@ -259,9 +259,6 @@ export function SiteDetailPanel({ variant = 'desktop', sourceId, metadata, initi
                     )
                   })}
                 </div>
-                <div className="p-1.5 border-t border-edge-faint">
-                  <WatchRow siteId={sourceId} siteName={shortName} />
-                </div>
                 <div className={CARD.foot + ' px-2'}>
                   <input
                     value={newSetName}
@@ -383,7 +380,7 @@ export function SiteDetailPanel({ variant = 'desktop', sourceId, metadata, initi
                   initial={{ opacity: 0 }} animate={{ opacity: 1 }}
                   transition={{ duration: 0.15, ease: EASE }}
                   exit={{ opacity: 0, transition: { duration: 0 } }}>
-                  <HistoryTab siteId={sourceId} />
+                  <HistoryTab siteId={sourceId} siteName={shortName} />
                 </motion.div>
               )}
             </AnimatePresence>

@@ -50,7 +50,7 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
       <section className={CARD.shell + ' shadow-[0_28px_70px_-28px_rgba(0,0,0,0.35)]'}>
         <div className={CARD.head}>
           <span>Membership</span>
-          {pro ? <span className={CARD.proPill}>Active</span> : <span className="text-ink-4">Cancel any time</span>}
+          {pro && <span className={CARD.proPill}>Active</span>}
         </div>
 
         <ProMark />
@@ -82,7 +82,7 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
                   ))}
                 </div>
               </div>
-              <p className={CARD.meta + ' mt-1'}>Billed in US dollars.</p>
+              <p className={CARD.meta + ' mt-1'}>Billed in US dollars. <a href="/refunds" className="underline underline-offset-2 hover:text-ink">Payments are final</a>.</p>
               {phase === 'failed' && <p role="status" className="mt-2 text-[12.5px] text-error-ink">Checkout didn&apos;t open. Try again.</p>}
             </>
           )}
@@ -96,7 +96,7 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
             </>
           ) : (
             <>
-              <span className={CARD.meta}><a href="/refunds" className="underline underline-offset-2 hover:text-ink">Payments are final</a> · <a href="/terms" className="underline underline-offset-2 hover:text-ink">Terms</a></span>
+              <span className={CARD.meta}>Cancel any time · <a href="/terms" className="underline underline-offset-2 hover:text-ink">Terms</a></span>
               <button
                 onClick={getPro} disabled={phase === 'opening' || phase === 'finishing'}
                 className={BTN.primary + ' ml-auto'}

@@ -11,11 +11,11 @@ export const metadata: Metadata = {
   description: "Search by palette and font, redesign alerts, site history, monthly trends, and the library inside your AI tools.",
 }
 
-// Live library data (trends, a featured site's kit), rendered per request.
+// Live library data (trends, the colour-search demo), rendered per request.
 export const dynamic = 'force-dynamic'
 
 export default async function ProPage() {
-  const sample = await loadProSample().catch(() => ({ trends: [] as string[] }))
+  const sample = await loadProSample().catch(() => ({ trends: [] as string[], demo: [] }))
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="sticky top-0 z-50 border-b border-edge bg-background/90 backdrop-blur-md">

@@ -6,11 +6,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { TabEmptyState } from './tab-empty-state'
 import { Spinner } from './ui/spinner'
 import { BTN, CARD } from './member-card'
 import { useAccount, openSignIn, noteTry } from '@/lib/account-client'
 import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
+import { WatchRow } from './watch-button'
 import { foldLooks, type CheckIn, type Look, type LookChange } from '@/lib/history-looks'
 
 type HistorySnapshot = CheckIn
@@ -23,7 +23,7 @@ function formatDate(iso: string): string {
   }
 }
 
-export function HistoryTab({ siteId }: { siteId: number }) {
+export function HistoryTab({ siteId, siteName }: { siteId: number; siteName: string }) {
   const [snapshots, setSnapshots] = useState<HistorySnapshot[] | null>(null)
   // Not Pro: how many looks are on record, and since when.
   const [locked, setLocked] = useState<{ count: number; since: string } | null>(null)
@@ -73,6 +73,8 @@ export function HistoryTab({ siteId }: { siteId: number }) {
                 : 'Your first site’s History is free with an account.'}
             </p>
           </div>
+          {/* Watch has its own free try, so it stays open here. */}
+          <div className="p-1.5 border-t border-edge"><WatchRow siteId={siteId} siteName={siteName} /></div>
           <div className={CARD.foot + ' justify-end'}>
             {status === 'signed-in'
               ? <button
@@ -85,13 +87,19 @@ export function HistoryTab({ siteId }: { siteId: number }) {
     )
   }
 
+  // Too soon for a second look: say what happens next, and offer the alert.
   if (snapshots.length < 2) {
     return (
-      <TabEmptyState
-        message={snapshots.length === 0
-          ? 'No snapshots yet'
-          : `Tracking since ${formatDate(snapshots[0].captured_at)}. We re-check every week and keep each new look here.`}
-      />
+      <div className="flex flex-1 items-start justify-center p-4">
+        <section className={CARD.shell + ' w-full max-w-[360px]'}>
+          <div className={CARD.head}><span>History</span><span className="text-ink-4">Checked weekly</span></div>
+          <div className={CARD.pad + ' py-4'}>
+            <p className={CARD.title}>{snapshots.length ? `Tracking since ${formatDate(snapshots[0].captured_at)}` : 'Tracking starts this week'}</p>
+            <p className={CARD.body + ' mt-1'}>Each week we check {siteName} again. A new look lands here, with the colours and type that changed.</p>
+          </div>
+          <div className="p-1.5 border-t border-edge"><WatchRow siteId={siteId} siteName={siteName} /></div>
+        </section>
+      </div>
     )
   }
 
@@ -110,6 +118,7 @@ export function HistoryTab({ siteId }: { siteId: number }) {
         <span className="text-[12px] font-[500] text-ink-3">Looks <span className="text-ink-4 tabular-nums">{looks.length}</span></span>
         <span className="text-[12px] text-ink-4">Checked weekly · newest first</span>
       </div>
+      <div className="px-1.5 pt-1 shrink-0"><WatchRow siteId={siteId} siteName={siteName} /></div>
 
       <ol className="px-3 pt-2 pb-6 flex flex-col gap-8">
         {looks.map((look, i) => (
