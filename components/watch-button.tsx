@@ -1,6 +1,6 @@
 // components/watch-button.tsx
-// Watch a site for redesigns: one row at the foot of the panel's Save menu,
-// beside the sets, drawn like them. Pro members tick it on any site. A free
+// Watch a site for redesigns: one row in the site's History tab, where each
+// new look lands (components/history-tab.tsx). Pro members tick it on any site. A free
 // account's first watch is its free try; a second site opens the Pro offer
 // beside the row. Signed out, the row signs you in and then watches the site.
 'use client'
@@ -50,7 +50,8 @@ export function WatchRow({ siteId, siteName }: { siteId: number; siteName: strin
     if (r === 'locked') { lockSeen('watch', true); offer() }
   }
 
-  const tag = pro ? null : free ? 'Free' : 'Pro'
+  // Only say Pro when it's locked; a free try needs no badge.
+  const tag = pro || free ? null : 'Pro'
 
   return (
     <button

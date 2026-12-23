@@ -1,5 +1,6 @@
 'use client'
 
+import { siteName } from '@/lib/short-name'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { MagnifyingGlass } from '@phosphor-icons/react'
@@ -280,8 +281,8 @@ export function BrowsePanel({
                         <span className="w-[52px] h-8 rounded-[5px] overflow-hidden border border-edge bg-muted shrink-0">
                           {site.thumb && <FadeImg src={site.thumb} className="w-full h-full object-cover object-top" />}
                         </span>
-                        <span className="flex-1 min-w-0 text-bodytext text-ink truncate">{site.title}</span>
-                        <span className="text-meta text-ink-4 truncate max-w-[180px] shrink-0 max-sm:hidden">{domainOf(site.url)}</span>
+                        <span className="flex-1 min-w-0 text-bodytext text-ink truncate" title={site.title}>{siteName(site.title, site.url)}</span>
+                        {siteName(site.title, site.url) !== domainOf(site.url) && <span className="text-meta text-ink-4 truncate max-w-[180px] shrink-0 max-sm:hidden">{domainOf(site.url)}</span>}
                         <span className="text-meta text-ink-4 shrink-0">{displayKind(site.kind)}</span>
                       </button>
                     ))
@@ -348,8 +349,8 @@ export function BrowsePanel({
                         <span className="w-[52px] h-8 rounded-[5px] overflow-hidden border border-edge bg-muted shrink-0">
                           {design.thumbnail_url && <FadeImg src={design.thumbnail_url} className="w-full h-full object-cover object-top" />}
                         </span>
-                        <span className="flex-1 min-w-0 text-bodytext text-ink truncate">{design.title}</span>
-                        <span className="text-meta text-ink-4 truncate max-w-[180px] shrink-0 max-sm:hidden">{domainOf(design.url)}</span>
+                        <span className="flex-1 min-w-0 text-bodytext text-ink truncate" title={design.title}>{siteName(design.title, design.url)}</span>
+                        {siteName(design.title, design.url) !== domainOf(design.url) && <span className="text-meta text-ink-4 truncate max-w-[180px] shrink-0 max-sm:hidden">{domainOf(design.url)}</span>}
                         <span className="text-meta text-ink-4 shrink-0">{displayKind(design.kind)}</span>
                       </button>
                     ))}

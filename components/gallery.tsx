@@ -1632,7 +1632,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               <motion.div
                 key="empty"
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+                animate={{ opacity: proNudgeOpen ? 0 : 1 }}
                 className="flex items-center justify-center h-full"
               >
                 <div className="flex flex-col items-center gap-2 text-center px-6">

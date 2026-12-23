@@ -14,3 +14,11 @@ describe('isOwnMedia', () => {
     expect(isOwnMedia('not a url')).toBe(false)
   })
 })
+
+import { liveCapture } from './media'
+test('captures in the blocked Blob store count as gone', () => {
+  expect(liveCapture('https://aum9kgygberw55yx.public.blob.vercel-storage.com/screenshots/a.webp')).toBeNull()
+  expect(liveCapture('https://media.hitmanslibrary.xyz/screenshots/a.webp')).toBe('https://media.hitmanslibrary.xyz/screenshots/a.webp')
+  expect(liveCapture(null)).toBeNull()
+  expect(liveCapture('not a url')).toBeNull()
+})

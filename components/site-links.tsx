@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -34,8 +35,35 @@ interface SiteLinksProps {
  * here means the row always answers "where else can I go" without you having
  * to know the logo is a link.
  */
+/**
+ * Out of the way while you read down a page, back the moment you scroll up or
+ * reach the end: it floats over the content, so it used to sit on top of the
+ * last row of cards. Any scroller counts (the grid scrolls in its own box).
+ */
+function useTuckedOnScroll(): boolean {
+  const [tucked, setTucked] = useState(false)
+  useEffect(() => {
+    const last = new WeakMap<Element, number>()
+    const onScroll = (e: Event) => {
+      const el = e.target instanceof Element ? e.target : document.scrollingElement
+      if (!el) return
+      const y = el.scrollTop
+      const prev = last.get(el) ?? y
+      last.set(el, y)
+      const atEnd = y + el.clientHeight >= el.scrollHeight - 48
+      if (y < 120 || atEnd) return setTucked(false)
+      if (Math.abs(y - prev) < 6) return
+      setTucked(y > prev)
+    }
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => document.removeEventListener('scroll', onScroll, { capture: true })
+  }, [])
+  return tucked
+}
+
 export function SiteLinks({ hidden = false }: SiteLinksProps) {
   const pathname = usePathname()
+  const tucked = useTuckedOnScroll()
   const onLegal = LEGAL.has(pathname)
   const elsewhere = PAGES.filter(page => page.href !== pathname && (!page.legal || onLegal))
 
@@ -43,6 +71,7 @@ export function SiteLinks({ hidden = false }: SiteLinksProps) {
     <nav
       aria-label="Site"
       data-hidden={hidden || undefined}
+      data-tucked={tucked || undefined}
       className={[
         'fixed bottom-0 left-0 z-30 flex items-center gap-4',
         'pl-5 pr-4 py-4 xl:pl-6',
@@ -54,19 +83,24 @@ export function SiteLinks({ hidden = false }: SiteLinksProps) {
         // capsule centred where a thumb already is rather than a bar wedged
         // into a corner it does not share with anything.
         'max-xl:left-1/2 max-xl:-translate-x-1/2 max-xl:w-auto max-xl:gap-0.5 max-xl:p-1 max-xl:rounded-full',
+        // Six links run wider than a small phone: stay on screen and slide sideways.
+        'max-xl:max-w-[calc(100vw-24px)] max-xl:overflow-x-auto max-xl:[scrollbar-width:none] max-xl:[&::-webkit-scrollbar]:hidden',
         // Sum, not max: the 12px is breathing room above the home indicator,
         // not a floor that the indicator itself is allowed to eat into.
         'max-xl:bottom-[calc(12px+env(safe-area-inset-bottom))] max-xl:border max-xl:border-edge max-xl:bg-card/85 max-xl:shadow-[0_4px_20px_-8px_rgba(0,0,0,0.22)]',
         'xl:w-full',
-        'transition-opacity duration-[var(--dur-2)] ease-[var(--ease-sig)]',
+        'transition-[opacity,transform] duration-[var(--dur-2)] ease-[var(--ease-sig)]',
         'data-[hidden]:opacity-0 data-[hidden]:pointer-events-none',
+        // Tucked: slides down and out; the capsule keeps its centring.
+        'data-[tucked]:opacity-0 data-[tucked]:pointer-events-none data-[tucked]:translate-y-3 max-xl:data-[tucked]:-translate-x-1/2',
+        'motion-reduce:data-[tucked]:translate-y-0',
       ].join(' ')}
     >
       {elsewhere.map(page => (
         <Link
           key={page.href}
           href={page.href}
-          className={(page.legal ? "max-sm:hidden " : "") + "relative text-meta text-ink-4 hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 rounded-[5px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
+          className={(page.legal ? "max-sm:hidden " : "") + "shrink-0 relative text-meta text-ink-4 hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 rounded-[5px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
         >
           {page.label}
         </Link>

@@ -10,20 +10,50 @@ const C = { ink: '#161615', muted: '#76746e', line: '#ebeae6', tint: '#f7f7f5' }
 const FONT = `-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif`
 const pct = (x: number) => `${Math.round(x * 100)}%`
 
-/** The three biggest movements, as plain sentences. */
-export function findings(t: Trends): string[] {
+/** One finding and how much it moved (share points), to pick the strongest. */
+export interface Finding { text: string; weight: number }
+
+/**
+ * The biggest movements, as plain sentences, in reading order. A typeface
+ * only counts as spreading once two or more new sites use it (one site of
+ * twenty is not a trend), and a colour that disappeared is said to fade
+ * rather than read "0% from 11%".
+ */
+export function rankedFindings(t: Trends): Finding[] {
   const shareOf = (n: number, of: number) => (of ? n / of : 0)
   const rising = t.fonts
+    .filter(f => f.recent >= 2)
     .map(f => ({ name: f.name, d: shareOf(f.recent, t.recentCount) - shareOf(f.earlier, t.earlierCount), now: shareOf(f.recent, t.recentCount), before: shareOf(f.earlier, t.earlierCount) }))
     .sort((a, b) => b.d - a.d)[0]
   const hues = t.hues.filter(h => h.name !== 'Neutral').map(h => ({ ...h, d: h.recent - h.earlier }))
   const up = [...hues].sort((a, b) => b.d - a.d)[0], down = [...hues].sort((a, b) => a.d - b.d)[0]
-  const out: string[] = []
-  if (rising && rising.d > 0.01) out.push(`${rising.name} is spreading: ${pct(rising.now)} of new sites use it, up from ${pct(rising.before)}.`)
-  if (up && down && up.d > 0.01) out.push(`${up.name} accents are up (${pct(up.recent)} from ${pct(up.earlier)}); ${down.name.toLowerCase()} is down (${pct(down.recent)} from ${pct(down.earlier)}).`)
-  out.push(`${pct(t.serif.recent)} of new sites set a serif, against ${pct(t.serif.earlier)} before; ${pct(t.dark.recent)} are dark pages.`)
+  const out: Finding[] = []
+  if (rising && rising.d > 0.01) {
+    out.push({
+      weight: rising.d,
+      text: rising.before > 0
+        ? `${rising.name} is spreading: ${pct(rising.now)} of new sites use it, up from ${pct(rising.before)}.`
+        : `${rising.name} is new this month: ${pct(rising.now)} of new sites already use it.`,
+    })
+  }
+  if (up && down && up.d > 0.01) {
+    const fall = down.recent > 0
+      ? `${down.name.toLowerCase()} is down (${pct(down.recent)} from ${pct(down.earlier)})`
+      : `${down.name.toLowerCase()} has faded out (it was ${pct(down.earlier)})`
+    out.push({ weight: Math.max(up.d, -down.d), text: `${up.name} accents are up (${pct(up.recent)} from ${pct(up.earlier)}); ${fall}.` })
+  }
+  out.push({
+    weight: Math.abs(t.serif.recent - t.serif.earlier),
+    text: `${pct(t.serif.recent)} of new sites set a serif, against ${pct(t.serif.earlier)} before; ${pct(t.dark.recent)} are dark pages.`,
+  })
   return out.slice(0, 3)
 }
+
+export const findings = (t: Trends): string[] => rankedFindings(t).map(f => f.text)
+
+/** The single biggest movement, for places with room for one line. */
+export const strongestFinding = (t: Trends): string | null =>
+  [...rankedFindings(t)].sort((a, b) => b.weight - a.weight)[0]?.text ?? null
 
 export function trendsEmail(t: Trends, month: string) {
   const items = findings(t)

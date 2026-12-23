@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowLeft } from '@phosphor-icons/react/dist/ssr'
 import { Brand } from '@/components/brand'
 import { SiteLinks } from '@/components/site-links'
 import { ProCard } from '@/components/pro-card'
@@ -11,17 +13,20 @@ export const metadata: Metadata = {
   description: "Search by palette and font, redesign alerts, site history, monthly trends, and the library inside your AI tools.",
 }
 
-// Live library data (trends, a featured site's kit), rendered per request.
+// Live library data (trends, the colour-search demo), rendered per request.
 export const dynamic = 'force-dynamic'
 
 export default async function ProPage() {
-  const sample = await loadProSample().catch(() => ({ trends: [] as string[] }))
+  const sample = await loadProSample().catch(() => ({ trends: [] as string[], demo: [], redesign: null }))
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="sticky top-0 z-50 border-b border-edge bg-background/90 backdrop-blur-md">
-        <div className="max-w-[640px] mx-auto px-6 h-12 flex items-center justify-between">
+        {/* The same column as the cards below, so the bar lines up with them. */}
+        <div className="max-w-[380px] mx-auto px-4 sm:px-0 h-12 flex items-center justify-between box-content">
           <Brand />
-          <span className="text-meta text-ink-4">Pro</span>
+          <Link href="/" className="inline-flex items-center gap-1.5 h-8 -mr-2.5 px-2.5 rounded-[10px] text-meta text-ink-3 hover:text-ink hover:bg-foreground/[0.05] transition-colors focus-visible:outline-2 focus-visible:outline-pro">
+            <ArrowLeft className="w-3.5 h-3.5" weight="bold" aria-hidden /> Library
+          </Link>
         </div>
       </nav>
       <SiteLinks />

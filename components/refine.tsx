@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { SlidersHorizontal, ImageSquare, Plus, X } from '@phosphor-icons/react'
 import { MENU } from '@/lib/motion'
+import { DEMO_COLOURS } from '@/lib/search/demo-colours'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { paletteFromFile } from '@/lib/palette-client'
 import { refineActive, type RefineQuery } from '@/lib/search/refine-params'
@@ -93,6 +94,17 @@ export function Refine({ value, onApply, className = '', fonts = [], align = 'le
                       className="w-7 h-7 grid place-items-center rounded-[6px] border border-dashed border-edge-strong text-ink-4 hover:text-ink">
                       <Plus className="w-3 h-3" weight="bold" />
                     </button>
+                  )}
+                  {/* A place to start: colours that each match dozens of sites. */}
+                  {q.palette.length === 0 && (
+                    <span className="ml-1.5 flex items-center gap-1.5" role="group" aria-label="Suggested colours">
+                      {DEMO_COLOURS.map(c => (
+                        <button key={c.hex} type="button" title={`Add ${c.name}`} aria-label={`Add ${c.name}`}
+                          onClick={() => setQ(v => ({ ...v, palette: [c.hex] }))}
+                          className="w-5 h-5 rounded-full ring-1 ring-inset ring-foreground/15 transition-transform duration-150 ease-[var(--ease-hover)] hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pro"
+                          style={{ background: c.hex }} />
+                      ))}
+                    </span>
                   )}
                   <input ref={colourRef} type="color" className="sr-only"
                     onChange={e => { const c = e.target.value.toLowerCase(); setQ(v => (v.palette.includes(c) || v.palette.length >= 6 ? v : { ...v, palette: [...v.palette, c] })) }} />

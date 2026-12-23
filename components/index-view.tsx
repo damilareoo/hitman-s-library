@@ -3,6 +3,7 @@
 import type { Design } from '@/components/design-card'
 import { displayKind } from '@/lib/categories'
 import { isSystemFont } from '@/lib/trends/compute'
+import { fontName } from '@/lib/font-name'
 import { isOwnMedia } from '@/lib/media'
 import Image from 'next/image'
 import { useState } from 'react'
@@ -78,10 +79,15 @@ function Thumb({ design }: { design: Design }) {
 // What the font list holds that isn't the site's typeface: maths and icon
 // fonts, stray CSS values, and a selector or two caught by the scraper.
 const NOT_A_TYPEFACE = /^(katex|mathjax|font ?awesome|material (icons|symbols)|glyphicons|icomoon|swiper-icons|webflow-icons|bootstrap-icons|true|false|null|undefined|inherit|initial)(?![a-z])/i
-const typefaceOf = (fonts?: (string | null)[]) => fonts?.find((f): f is string => {
-  const name = f?.trim() ?? ''
-  return name.length > 1 && !/^[.#]|[{}]/.test(name) && !NOT_A_TYPEFACE.test(name) && !isSystemFont(name)
-})
+// A fallback face ("body Fallback", "__inter_Fallback_a1b2c3") is the browser's
+// stand-in, not the site's typeface. The name shown is the readable one.
+const typefaceOf = (fonts?: (string | null)[]) => {
+  const raw = fonts?.find((f): f is string => {
+    const name = f?.trim() ?? ''
+    return name.length > 1 && !/^[.#]|[{}]/.test(name) && !/fallback/i.test(name) && !NOT_A_TYPEFACE.test(name) && !isSystemFont(name)
+  })
+  return raw ? fontName(raw) : undefined
+}
 
 /** The domain reads better than the page title in a column of names. */
 function hostOf(design: Design) {

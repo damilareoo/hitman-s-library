@@ -6,13 +6,16 @@
 import { getSql } from '@/lib/db'
 import { cleanTitle } from '@/lib/clean-title'
 import { siteSlug } from '@/lib/site-slug'
+import { liveCapture } from '@/lib/media'
+import { fontName } from '@/lib/font-name'
 import { watchAlertEmail } from '@/lib/email/watch-alert'
 
 type Snap = { screenshot_url: string | null; palette: { hex: string }[]; typography: { fontFamily: string }[] }
 const look = (s: Snap | undefined) => ({
-  capture: s?.screenshot_url ?? null,
+  // A capture in the blocked Blob store is gone: the email says so instead of breaking.
+  capture: liveCapture(s?.screenshot_url),
   colors: (s?.palette ?? []).map(p => p.hex).filter(Boolean),
-  fonts: [...new Set((s?.typography ?? []).map(t => t.fontFamily).filter(Boolean))],
+  fonts: [...new Set((s?.typography ?? []).map(t => fontName(t.fontFamily)).filter(Boolean))],
 })
 
 export async function notifyWatchers(siteId: number, send = sendEmail): Promise<number> {

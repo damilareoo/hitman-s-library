@@ -28,7 +28,7 @@ const SECTIONS: LegalSection[] = [
   },
   {
     title: 'Payments',
-    body: <>We sell Pro ourselves. Payments are processed by Bachs (bachs.io), and your card details go to Bachs, never to us. Questions about a charge come to us at {mail}.</>,
+    body: <>We sell Pro ourselves. Payments are processed by Bachs (bachs.io), and your card details go to Bachs, never to us. Payments are final, except for billing mistakes (see <a href="/refunds" className="underline underline-offset-2">Refunds</a>). Questions about a charge come to us at {mail}.</>,
   },
   {
     title: 'Colours, type and tokens',

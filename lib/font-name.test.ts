@@ -22,3 +22,10 @@ test('ordinary names are left alone', () => {
   expect(fontName('"Geist"')).toBe('Geist')
   expect(fontName('IBM Plex Sans')).toBe('IBM Plex Sans')
 })
+
+test('a weight is not part of the name', () => {
+  expect(fontName('Die Grotesk D Regular')).toBe('Die Grotesk D')
+  expect(fontName('Matter Medium')).toBe('Matter')
+  expect(fontName('Inter Tight')).toBe('Inter Tight')
+  expect(fontName('Bold')).toBe('Bold')
+})
