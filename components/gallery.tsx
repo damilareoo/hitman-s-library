@@ -271,8 +271,8 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     if (!nudgeState().emailDone) { snooze('email'); track('nudge_dismissed', { surface: 'email' }) }
   }, [digestOpen])
 
+  // A closed Pro card stays away for the rest of the visit (lib/nudge.ts).
   const closeProNudge = useCallback((how: 'dismissed' | 'clicked') => {
-    snooze('pro')
     track(`nudge_${how}`, { surface: 'pro' })
     setProNudgeOpen(false)
   }, [])
