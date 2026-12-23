@@ -13,12 +13,16 @@ export const KEEP_SECONDS = 60 * 60 * 24 * 7
 // almost every visit re-rendered (in the background or not) and the median
 // request ran past the free plan's CPU limit. Every deploy starts a new cache
 // (the key carries the version), so pages built only from the code never need
-// refreshing; library pages pick up new sites within half an hour. Admins
+// refreshing. Pages that list the library (home, about) and APIs refresh
+// every thirty minutes, so a new site shows up within that; other pages
+// every six hours: each refresh queries Neon, and every query keeps its compute awake
+// for five minutes, which used up the free plan's monthly allowance. Admins
 // skip the cache entirely, so they see their own changes at once.
 const DEPLOY_ONLY = /^\/(privacy|terms|refunds|changelog|submit|system|robots\.txt|api\/changelog)$/
+const LISTS = /^\/(about)?$/
 export function freshSeconds(kind: 'page' | 'api', path: string): number {
   if (DEPLOY_ONLY.test(path)) return KEEP_SECONDS
-  return kind === 'page' ? 30 * 60 : 5 * 60
+  return kind === 'page' && !LISTS.test(path) ? 6 * 60 * 60 : 30 * 60
 }
 
 export function storedHeaders(original: Headers, now: number): Headers {
