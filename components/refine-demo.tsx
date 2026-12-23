@@ -31,7 +31,7 @@ export function RefineDemo({ colours }: { colours: DemoColour[] }) {
 
   return (
     <section className={CARD.shell} aria-label="Search by colour, a Pro example">
-      <div className={CARD.head}><span>Search by colour</span><span className="text-ink-4">Pro</span></div>
+      <div className={CARD.head}><span>Search by colour</span></div>
 
       <div className={CARD.pad + ' py-4 grid gap-3.5'}>
         <div role="radiogroup" aria-label="Colour" className="flex items-center gap-2"
@@ -79,7 +79,7 @@ export function RefineDemo({ colours }: { colours: DemoColour[] }) {
       </div>
 
       <div className={CARD.foot + ' pl-4 pr-2'}>
-        <span className={CARD.meta + ' truncate'}>Any colour, font or contrast with Pro</span>
+        <span className={CARD.meta + ' truncate'}>Also by font and contrast</span>
         <Link href={`/?pal=${c.hex.slice(1)}`} onClick={() => track('pro_demo_search', { surface: c.name.toLowerCase() })}
           className={CARD.footBtn + ' ml-auto shrink-0'}>
           Search it <ArrowRight className="w-3.5 h-3.5" weight="bold" />

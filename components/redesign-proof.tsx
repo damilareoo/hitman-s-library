@@ -24,12 +24,13 @@ function Row({ label, colors, fonts, fresh }: { label: string; colors: string[];
         <span className="sr-only">Colours {colors.join(', ')}</span>
         {colors.map((h, i) => (
           <motion.span key={h + i} aria-hidden
-            initial={fresh && !reduce ? { opacity: 0, scale: 0.6 } : { opacity: fresh ? 1 : 0.4 }}
-            whileInView={{ opacity: fresh ? 1 : 0.4, scale: 1 }}
+            initial={fresh && !reduce ? { opacity: 0, scale: 0.6 } : false}
+            whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true, amount: 0.8 }}
             transition={{ duration: 0.28, ease: EASE, delay: fresh ? 0.12 + i * 0.05 : 0 }}
-            className="w-5 h-5 rounded-full border border-black/[0.08] dark:border-white/[0.18]"
-            style={{ background: h }} />
+            className="w-5 h-5 rounded-full border border-black/[0.12] dark:border-white/[0.18]"
+            // The old colours fade by their fill only, so a white one keeps its outline.
+            style={{ background: fresh ? h : `color-mix(in srgb, ${h} 45%, transparent)` }} />
         ))}
       </span>
       <span />
@@ -43,18 +44,11 @@ function Row({ label, colors, fonts, fresh }: { label: string; colors: string[];
 export function RedesignProof({ r }: { r: DemoRedesign }) {
   return (
     <section className={CARD.shell} aria-label={`Watch and History: ${r.name}'s redesign`}>
-      <div className={CARD.head}><span>Watch and History</span><span className="text-ink-4">Pro</span></div>
+      <div className={CARD.head}><span>Watch and History</span></div>
       <div className={CARD.pad + ' py-4 grid gap-3.5'}>
-        <div className="flex items-center gap-3">
-          {r.after.capture && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={r.after.capture} alt={`${r.name}'s new look`} loading="lazy"
-              className="w-16 h-11 shrink-0 rounded-[6px] object-cover object-top border border-edge bg-foreground/[0.05]" />
-          )}
-          <div className="min-w-0">
-            <p className={CARD.title}>{r.name} redesigned</p>
-            <p className={CARD.meta + ' mt-0.5'}>Found by the weekly check, {date(r.at)}</p>
-          </div>
+        <div>
+          <p className={CARD.title}>{r.name} redesigned</p>
+          <p className={CARD.meta + ' mt-0.5'}>Found by the weekly check, {date(r.at)}</p>
         </div>
         <div className="grid gap-3">
           <Row label="Before" colors={r.before.colors} fonts={r.before.fonts} />
@@ -62,7 +56,7 @@ export function RedesignProof({ r }: { r: DemoRedesign }) {
         </div>
       </div>
       <div className={CARD.foot + ' pl-4 pr-2'}>
-        <span className={CARD.meta + ' truncate'}>Watch a site; we email you the change</span>
+        <span className={CARD.meta + ' truncate'}>Emailed when a watched site changes</span>
         <Link href={`/?site=${r.slug}&tab=history`} className={CARD.footBtn + ' ml-auto shrink-0'}>
           Its History <ArrowRight className="w-3.5 h-3.5" weight="bold" />
         </Link>

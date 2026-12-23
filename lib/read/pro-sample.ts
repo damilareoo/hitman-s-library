@@ -13,7 +13,7 @@ import { searchIndexCached } from '@/lib/search/load'
 import { searchIndex } from '@/lib/search/search'
 import { cleanTitle } from '@/lib/clean-title'
 import { siteSlug } from '@/lib/site-slug'
-import { shortName } from '@/lib/short-name'
+import { siteName } from '@/lib/short-name'
 import { DEMO_COLOURS } from '@/lib/search/demo-colours'
 
 
@@ -47,7 +47,7 @@ export async function loadDemo(): Promise<DemoColour[]> {
     name: r.name,
     total: r.ids.length,
     sites: r.ids.map(id => byId.get(id)).filter(Boolean).slice(0, PER_COLOUR)
-      .map((s: any) => ({ slug: siteSlug(s.source_url), name: shortName(cleanTitle(s.source_name, s.source_url), s.source_url), image: s.image as string })),
+      .map((s: any) => ({ slug: siteSlug(s.source_url), name: siteName(cleanTitle(s.source_name, s.source_url), s.source_url), image: s.image as string })),
   })).filter(c => c.sites.length >= 3)
 }
 
@@ -89,7 +89,7 @@ export async function loadRedesign(): Promise<DemoRedesign | null> {
     if (gone.length && came.length) { before.fonts = gone; after.fonts = came }
     const score = d.paletteTurnover + (after.capture ? 0.2 : 0)
     if (!best || score > best.score) {
-      best = { score, r: { slug: siteSlug(b.source_url), name: shortName(cleanTitle(b.source_name, b.source_url), b.source_url), at: new Date(b.captured_at).toISOString(), before, after } }
+      best = { score, r: { slug: siteSlug(b.source_url), name: siteName(cleanTitle(b.source_name, b.source_url), b.source_url), at: new Date(b.captured_at).toISOString(), before, after } }
     }
   }
   return best?.r ?? null

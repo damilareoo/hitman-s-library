@@ -4,7 +4,7 @@ import { isOwnMedia } from '@/lib/media'
 
 import { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
-import { shortName } from '@/lib/short-name'
+import { siteName } from '@/lib/short-name'
 import { motion } from 'motion/react'
 import { ArrowUpRight, Heart } from '@phosphor-icons/react'
 import { getDomain } from '@/lib/get-domain'
@@ -70,7 +70,7 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
   const showClip = playing && !reduceMotion && Boolean(design.motion_clip_url)
   const domain = getDomain(design.url)
   // The name, not the whole page title: "Odin", not "Odin | SPV and fund…".
-  const label = shortName(design.title || '', design.url) || domain
+  const label = siteName(design.title || '', design.url) || domain
 
   // Screenshots live in our own blob storage and are safe to run through the
   // image optimizer. A fallback og:image comes from whatever host the site is

@@ -50,7 +50,8 @@ export function WatchRow({ siteId, siteName }: { siteId: number; siteName: strin
     if (r === 'locked') { lockSeen('watch', true); offer() }
   }
 
-  const tag = pro ? null : free ? 'Free' : 'Pro'
+  // Only say Pro when it's locked; a free try needs no badge.
+  const tag = pro || free ? null : 'Pro'
 
   return (
     <button

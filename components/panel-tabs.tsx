@@ -18,8 +18,6 @@ interface PanelTabsProps {
   variant?: 'desktop' | 'mobile'
   colorsCount?: number
   typeCount?: number
-  /** Not a Pro member: History carries the same PRO mark as Refine. */
-  proLocked?: boolean
 }
 
 type TabDef = { key: PanelTab; label: string; Icon: React.ComponentType<{ className?: string; weight?: 'bold' | 'fill' }> }
@@ -50,7 +48,7 @@ const MOBILE_TABS: TabDef[] = ALL_TABS.filter(t => t.key !== 'mobile').map(t =>
  * so the first paint shows it already in place and only later movements
  * animate.
  */
-export function PanelTabs({ active, onChange, variant = 'desktop', colorsCount, typeCount, proLocked = false }: PanelTabsProps) {
+export function PanelTabs({ active, onChange, variant = 'desktop', colorsCount, typeCount }: PanelTabsProps) {
   const { playTabChange } = useSoundsContext()
   const TABS = variant === 'mobile' ? MOBILE_TABS : ALL_TABS
   const activeIndex = TABS.findIndex(t => t.key === active)
@@ -84,7 +82,7 @@ export function PanelTabs({ active, onChange, variant = 'desktop', colorsCount, 
     setThumb({ left: tabBox.left - trackBox.left, width: tabBox.width })
   }, [active])
 
-  React.useLayoutEffect(() => { measure() }, [measure, TABS.length, colorsCount, typeCount, proLocked])
+  React.useLayoutEffect(() => { measure() }, [measure, TABS.length, colorsCount, typeCount])
 
   React.useEffect(() => {
     if (!thumb || settled) return
@@ -169,9 +167,6 @@ export function PanelTabs({ active, onChange, variant = 'desktop', colorsCount, 
                 {label}
                 {typeof count === 'number' && (
                   <span className="text-[11.5px] font-[500] text-ink-4 max-[420px]:hidden">{count}</span>
-                )}
-                {key === 'history' && proLocked && (
-                  <span className="text-[10.5px] font-[600] tracking-[0.06em] text-pro max-[420px]:hidden">PRO</span>
                 )}
               </span>
             </button>

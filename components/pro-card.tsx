@@ -82,7 +82,6 @@ export function ProCard({ preview = false }: { preview?: boolean } = {}) {
                   ))}
                 </div>
               </div>
-              <p className={CARD.meta + ' mt-1'}>Billed in US dollars. <a href="/refunds" className="underline underline-offset-2 hover:text-ink">Payments are final</a>.</p>
               {phase === 'failed' && <p role="status" className="mt-2 text-[12.5px] text-error-ink">Checkout didn&apos;t open. Try again.</p>}
             </>
           )}

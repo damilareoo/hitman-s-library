@@ -9,10 +9,3 @@ export const DEMO_COLOURS = [
   { hex: '#f2c94c', name: 'Yellow' },
   { hex: '#7c3aed', name: 'Violet' },
 ] as const
-
-/** Refine's starting swatches: the demo colours plus near-black and cream. */
-export const REFINE_STARTERS = [
-  ...DEMO_COLOURS,
-  { hex: '#111111', name: 'Near black' },
-  { hex: '#f5f1e8', name: 'Cream' },
-] as const

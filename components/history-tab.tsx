@@ -66,7 +66,7 @@ export function HistoryTab({ siteId, siteName }: { siteId: number; siteName: str
           </div>
           <div className={CARD.pad + ' py-4'}>
             <p className={CARD.title}>{locked.count} looks on record</p>
-            <p className={CARD.body + ' mt-1'}>Every version of this site since {formatDate(locked.since)}: captures side by side, and the colours and type that changed.</p>
+            <p className={CARD.body + ' mt-1'}>Every look since {formatDate(locked.since)}, with the colours and type that changed.</p>
             <p className={CARD.meta + ' mt-2'}>
               {status === 'signed-in'
                 ? 'You’ve used your free History on another site. Pro opens it on every site.'

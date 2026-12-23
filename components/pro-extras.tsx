@@ -17,7 +17,7 @@ import type { ProSample } from '@/lib/read/pro-sample'
 function Sample({ title, children, foot }: { title: string; children: React.ReactNode; foot?: React.ReactNode }) {
   return (
     <section className={CARD.shell}>
-      <div className={CARD.head}><span>{title}</span><span className="text-ink-4">Pro</span></div>
+      <div className={CARD.head}><span>{title}</span></div>
       <div className={CARD.pad + ' py-4'}>{children}</div>
       {foot && <div className={CARD.foot + ' pl-4 pr-2'}>{foot}</div>}
     </section>
