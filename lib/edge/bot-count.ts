@@ -1,23 +1,25 @@
 // lib/edge/bot-count.ts
-// Crawlers never run the page's beacon, so the Worker counts them: one data
-// point per crawler page request in Cloudflare's Analytics Engine (dataset
-// `hitman_bot_hits`, binding BOT_HITS). Only pages and the files crawlers read
-// for us (robots.txt, sitemap, llms.txt); never assets, APIs or the admin.
+// Crawlers never run the page's beacon, so the Worker counts them: one upsert
+// per crawler page request into Cloudflare D1 (binding BOT_DB, database
+// hitman-bot-hits, schema d1/001-bot-hits.sql), a row per UTC day, bot and
+// page. Only pages and the files crawlers read for us (robots.txt, sitemap,
+// llms.txt); never assets, APIs or the admin.
 //
 // Why not Postgres: crawlers arrive around the clock, and each insert woke the
 // Neon compute for at least five minutes. That alone used up the free plan's
-// monthly compute. Analytics Engine writes are free and never touch Neon.
-// Counts from before the move stay in `bot_hits` and are still read
-// (lib/read/analytics.ts › loadBots).
+// monthly compute. D1 is free at this size and never touches Neon. Counts
+// from before the move stay in Neon's `bot_hits` and are still read
+// (lib/read/bot-hits.ts).
 import { botOf } from '@/lib/beacon/parse'
 
 const CRAWLER_FILES = /^\/(robots\.txt|sitemap[\w-]*\.xml|llms(-full)?\.txt|ai\.txt)$/
 const SKIP = /^\/(api|_next|admin|cdn-cgi|__img)(\/|$)/
 
-export const BOT_DATASET = 'hitman_bot_hits'
-
-export interface BotDataset {
-  writeDataPoint(point: { indexes?: string[]; blobs?: string[]; doubles?: number[] }): void
+/** The part of a D1 binding this module and lib/read/bot-hits.ts use. */
+export interface BotDb {
+  prepare(sql: string): {
+    bind(...values: unknown[]): { run(): Promise<unknown>; all<T = Record<string, unknown>>(): Promise<{ results: T[] }> }
+  }
 }
 
 export function botPath(method: string, url: URL, headers?: Headers): string | null {
@@ -30,12 +32,14 @@ export function botPath(method: string, url: URL, headers?: Headers): string | n
   return p.slice(0, 300)
 }
 
-/** Columns: blob1 bot, blob2 family, blob3 path; one point per request. */
-export function countBot(ds: BotDataset | undefined, ua: string | null, path: string): void {
-  if (!ds) return
+export async function countBot(db: BotDb | undefined, ua: string | null, path: string, now = new Date()): Promise<void> {
+  if (!db) return
   const b = botOf(ua)
   if (!b) return
   try {
-    ds.writeDataPoint({ indexes: [b.bot.slice(0, 96)], blobs: [b.bot, b.family, path], doubles: [1] })
+    await db.prepare(
+      `INSERT INTO bot_hits (day, bot, family, path) VALUES (?, ?, ?, ?)
+       ON CONFLICT (day, bot, path) DO UPDATE SET n = n + 1`,
+    ).bind(now.toISOString().slice(0, 10), b.bot, b.family, path).run()
   } catch { /* a lost count is fine */ }
 }
