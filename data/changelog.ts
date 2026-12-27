@@ -85,6 +85,14 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-27',
+    title: 'Tidier Changelog',
+    items: [
+      { type: 'improved', author: 'damilare', text: 'Long releases show their first three changes, with the rest one tap away' },
+      { type: 'improved', author: 'damilare', text: 'Each change’s type now sits above its line, on desktop as on phones' },
+    ],
+  },
+  {
     date: '2026-12-23',
     title: 'Pro, Shown Not Told',
     items: [

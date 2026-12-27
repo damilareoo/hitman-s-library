@@ -5,6 +5,7 @@ import changelog, { AUTHORS, groupByMonth, releaseAuthors, type Author, type Cha
 import { Brand } from '@/components/brand'
 import { SiteLinks } from '@/components/site-links'
 import { ChangelogRail } from '@/components/changelog-rail'
+import { ChangelogMore } from '@/components/changelog-more'
 import { ChangelogSiteHistory } from '@/components/changelog-site-history'
 import { DRIFT_ENABLED } from '@/lib/drift'
 
@@ -82,6 +83,37 @@ function Avatar({ author }: { author: Author }) {
       height={20}
       className="w-5 h-5 rounded-full object-cover ring-[2.5px] ring-background border border-edge-strong"
     />
+  )
+}
+
+/** Lines a release shows before the rest fold away. */
+const VISIBLE_ITEMS = 3
+
+/**
+ * One change. The type leads, above the sentence, at every width: it used to
+ * hold a column of its own at the far right on desktop, away from the line it
+ * labels, and at 393px a trailing label left the text 200px wide.
+ */
+function ChangeLine({ item, attribute }: { item: ChangeItem; attribute: boolean }) {
+  return (
+    <div className="grid grid-cols-[6px_auto_minmax(0,1fr)] gap-x-[9px] gap-y-0.5 items-start">
+      <div className="col-start-1 row-start-1 self-center">
+        <div className={`w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`} />
+      </div>
+      {attribute && item.author && (
+        <div className="col-start-2 row-start-1">
+          <Monogram author={item.author} />
+        </div>
+      )}
+      <span className={`col-start-3 row-start-1 self-center text-micro max-sm:text-[11px] max-sm:leading-none ${TYPE_TEXT[item.type]}`}>
+        {TYPE_LABEL[item.type]}
+      </span>
+      <div className="col-start-3 row-start-2 min-w-0">
+        <p className="text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
+          {item.text}
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -216,35 +248,25 @@ export default async function ChangelogPage(
                   </p>
                 )}
 
-                {/* Change items */}
-                <div className="mt-4 space-y-3">
-                  {release.items.map((item, j) => (
-                    // On a phone the type sits above the sentence instead of
-                    // holding a column of its own: at 393px a trailing label
-                    // leaves the text 200px wide and the rows read as rubble.
-                    <div
-                      key={j}
-                      className="flex items-start gap-3 max-sm:grid max-sm:grid-cols-[6px_auto_minmax(0,1fr)] max-sm:gap-x-[9px] max-sm:gap-y-0.5"
-                    >
-                      <div className="shrink-0 mt-[6px] max-sm:col-start-1 max-sm:row-start-1">
-                        <div className={`w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`} />
-                      </div>
-                      {attributeItems && item.author && (
-                        <div className="shrink-0 -ml-1 -mt-[3px] max-sm:col-start-2 max-sm:row-start-1 max-sm:ml-0 max-sm:mt-0">
-                          <Monogram author={item.author} />
-                        </div>
+                {/* Change items. A long release shows its first three;
+                    the rest fold behind one button. The newest opens. */}
+                {(() => {
+                  const shown = release.items.slice(0, VISIBLE_ITEMS)
+                  const rest = release.items.slice(VISIBLE_ITEMS)
+                  const line = (item: ChangeItem, j: number) => (
+                    <ChangeLine key={j} item={item} attribute={attributeItems} />
+                  )
+                  return (
+                    <div className="mt-4">
+                      <div className="space-y-3">{shown.map(line)}</div>
+                      {rest.length > 0 && (
+                        <ChangelogMore id={`rel-${i}-more`} count={rest.length} defaultOpen={i === 0}>
+                          {rest.map((item, j) => line(item, j + VISIBLE_ITEMS))}
+                        </ChangelogMore>
                       )}
-                      <span className={`shrink-0 text-micro pt-[3px] max-sm:col-start-3 max-sm:row-start-1 max-sm:pt-0 max-sm:text-[11px] max-sm:leading-none sm:order-last ${TYPE_TEXT[item.type]}`}>
-                        {TYPE_LABEL[item.type]}
-                      </span>
-                      <div className="flex-1 min-w-0 max-sm:col-start-3 max-sm:row-start-2">
-                        <p className="text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
-                          {item.text}
-                        </p>
-                      </div>
                     </div>
-                  ))}
-                </div>
+                  )
+                })()}
               </div>
             </div>
             )
