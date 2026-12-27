@@ -1,7 +1,10 @@
 // lib/beacon/ingest.ts
 // Our own visit counter. The browser sends one small beacon per page view or
 // tracked click, plus one batch of page-speed numbers as the tab closes
-// (lib/beacon/client.ts); this stores them in `hits` and `vitals`.
+// (lib/beacon/client.ts); this turns them into rows for `hits` and `vitals`
+// and hands them to a sink. On the live site the sink is the D1 queue
+// (lib/beacon/queue.ts), so visits never wake Neon; elsewhere it inserts
+// straight into Neon.
 //
 // It takes a plain Request so the Worker (cloudflare-worker.ts) can answer
 // /api/a itself without starting the Next server: this is the most common
@@ -10,6 +13,10 @@
 import { getSql } from '@/lib/db'
 import { agentOf, clip, isBot, sourceOf } from '@/lib/beacon/parse'
 import { teamFromCookie } from '@/lib/beacon/team'
+import { insertRows, type BeaconRow } from '@/lib/beacon/queue'
+
+export type BeaconSink = (rows: BeaconRow[]) => Promise<void>
+const straightToNeon: BeaconSink = rows => insertRows(getSql(), rows)
 
 const OWN = 'hitmanslibrary.xyz'
 const KINDS = /^[a-z][a-z_]{1,39}$/
@@ -49,7 +56,7 @@ export function vitalsOf(b: any): Vital[] {
 }
 
 // guard: none — every visitor's browser sends this; origin-checked, bot-filtered, size-capped, insert-only
-export async function ingest(req: Request): Promise<Response> {
+export async function ingest(req: Request, sink: BeaconSink = straightToNeon, now = new Date()): Promise<Response> {
   if (req.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } })
   // Only our own pages report. A forged beacon could still be sent by hand,
   // but not from someone else's page in a visitor's browser.
@@ -74,17 +81,9 @@ export async function ingest(req: Request): Promise<Response> {
     const rows = vitalsOf(b)
     if (!visitor || !rows.length) return none()
     const device = agentOf(ua!).device
-    const params: unknown[] = [device, country, visitor]
-    const values = rows.map(r => {
-      params.push(r.metric, r.value, r.rating, r.path)
-      const n = params.length
-      return `($${n - 3}, $${n - 2}, $${n - 1}, $${n}, $1, $2, $3)`
-    })
+    const at = now.toISOString()
     try {
-      await getSql().query(
-        `INSERT INTO vitals (metric, value, rating, path, device, country, visitor) VALUES ${values.join(', ')}`,
-        params,
-      )
+      await sink(rows.map(r => ({ table: 'vitals', row: { at, ...r, device, country, visitor } })))
     } catch { /* a lost sample is fine */ }
     return none()
   }
@@ -101,15 +100,18 @@ export async function ingest(req: Request): Promise<Response> {
   const tag = landing ? clip(b.src, 60) : null
 
   try {
-    await getSql()`
-      INSERT INTO hits (kind, visitor, session, team, path, site, target, source, referrer, campaign, tag, medium, content, landing, device, browser, os, country)
-      VALUES (
-        ${kind}, ${visitor}, ${session}, ${team}, ${clip(b.p, 300)}, ${clip(b.site, 120)}, ${clip(b.t, 120)},
-        ${landing ? sourceOf(referrer, tag, OWN, agent.browser) : null},
-        ${landing ? referrer : null}, ${landing ? clip(b.c, 80) : null},
-        ${tag?.toLowerCase() ?? null}, ${landing ? clip(b.md, 60)?.toLowerCase() ?? null : null}, ${landing ? clip(b.ct, 80) : null}, ${landing},
-        ${agent.device}, ${agent.browser}, ${agent.os}, ${country}
-      )`
+    await sink([{
+      table: 'hits',
+      row: {
+        at: now.toISOString(), kind, visitor, session, team,
+        path: clip(b.p, 300), site: clip(b.site, 120), target: clip(b.t, 120),
+        source: landing ? sourceOf(referrer, tag, OWN, agent.browser) : null,
+        referrer: landing ? referrer : null, campaign: landing ? clip(b.c, 80) : null,
+        tag: tag?.toLowerCase() ?? null, medium: landing ? clip(b.md, 60)?.toLowerCase() ?? null : null,
+        content: landing ? clip(b.ct, 80) : null, landing,
+        device: agent.device, browser: agent.browser, os: agent.os, country,
+      },
+    }])
   } catch { /* a lost hit is not worth an error page */ }
   return none()
 }

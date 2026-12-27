@@ -1,6 +1,7 @@
 // lib/read/analytics.ts
 // What /admin/analytics shows, read from `hits` (our own counter), `vitals`
-// (page speed from the browser) and crawlers, counted at the edge
+// (page speed from the browser; both arrive through the D1 queue and are moved
+// across before every read, lib/beacon/queue.ts) and crawlers, counted at the edge
 // (Cloudflare D1, plus older counts in Neon's `bot_hits`: lib/read/bot-hits.ts).
 //
 // Two scopes narrow every figure:
@@ -14,6 +15,20 @@
 //   "what did people from X look at".
 import { getSql } from '@/lib/db'
 import { d1BotRows, mergeBotRows } from '@/lib/read/bot-hits'
+import { flushQueue, queueDb } from '@/lib/beacon/queue'
+
+/**
+ * Visits wait in D1 until the daily move (lib/beacon/queue.ts); move them now
+ * so the admin always sees every visit. A failed move only means older numbers.
+ */
+async function catchUp(): Promise<void> {
+  try {
+    const db = await queueDb()
+    if (db) await flushQueue(db, getSql())
+  } catch (err) {
+    console.error('[analytics] beacon flush failed', err)
+  }
+}
 
 export const RANGES = [1, 7, 30, 90] as const
 export type Range = (typeof RANGES)[number]
@@ -158,6 +173,7 @@ export interface Bots {
 export interface Retention { cohorts: { week: string; size: number; weeks: number[] }[] }
 
 export async function loadAnalytics(days: Range, who: Who = 'people', filters: Filters = {}): Promise<Analytics> {
+  await catchUp()
   const sql = getSql()
   const member = typeof who === 'object' ? who.member : null
   const params = [days, member ?? '', JSON.stringify(filters)]
@@ -486,6 +502,7 @@ async function loadRetention(): Promise<Retention> {
 
 /** Who is on the site right now: people with a hit in the last five minutes, by the page they're on. */
 export async function loadLive(): Promise<{ online: number; pages: { path: string; visitors: number }[] }> {
+  await catchUp()
   const rows = await getSql().query(`
     WITH tv AS (SELECT DISTINCT visitor FROM hits WHERE team IS NOT NULL)
     SELECT path, count(*) AS visitors FROM (

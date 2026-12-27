@@ -51,16 +51,21 @@ describe('ingest', () => {
     expect(res.status).toBe(204)
     expect(calls).toHaveLength(1)
     expect(calls[0].text).toContain('INSERT INTO vitals')
-    expect(calls[0].text).toContain('($4, $5, $6, $7, $1, $2, $3), ($8, $9, $10, $11, $1, $2, $3)')
-    expect(calls[0].params).toEqual(['Desktop', 'NG', 'abc', 'LCP', 1, 'good', '/', 'FCP', 2, null, '/'])
+    const rows = JSON.parse(calls[0].params[0] as string)
+    expect(rows.map((r: any) => [r.metric, r.value, r.rating ?? null, r.path, r.device, r.country, r.visitor])).toEqual([
+      ['LCP', 1, 'good', '/', 'Desktop', 'NG', 'abc'],
+      ['FCP', 2, null, '/', 'Desktop', 'NG', 'abc'],
+    ])
+    expect(typeof rows[0].at).toBe('string')
   })
   test('stores a page view', async () => {
     calls.length = 0
     await ingest(post({ k: 'view', v: 'abc', s: 'sess', p: '/', l: true, src: 'X', md: 'Social' }))
     expect(calls).toHaveLength(1)
     expect(calls[0].text).toContain('INSERT INTO hits')
-    expect(calls[0].params).toContain('x')
-    expect(calls[0].params).toContain('social')
+    const [row] = JSON.parse(calls[0].params[0] as string)
+    expect(row.tag).toBe('x')
+    expect(row.medium).toBe('social')
   })
   test('ignores bots, other sites and junk', async () => {
     calls.length = 0
