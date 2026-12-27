@@ -1,8 +1,8 @@
 // components/pro-card.tsx
 //
-// The membership card on /pro: the Pro mark, one promise, the three plans as
-// rows with every price visible (components/plan-picker.tsx › PlanRows), and
-// one action. What Pro does is shown, not listed, in the proof cards beside
+// The membership card on /pro: the Pro mark, one promise, the plan switch
+// with one large price under it (components/plan-picker.tsx), and one
+// action. What Pro does is shown, not listed, in the proof cards beside
 // it (components/pro-extras.tsx). On desktop this card stays pinned while
 // those scroll. Checkout is a session our server made for your account;
 // Bachs' overlay takes the payment (or its hosted page, if the overlay
@@ -15,7 +15,7 @@ import { ProMark } from '@/components/pro-mark'
 import { CARD, BTN } from '@/components/member-card'
 import { useCheckout } from '@/lib/bachs/use-checkout'
 import { DEFAULT_PLAN, type Plan } from '@/data/price-groups'
-import { PlanRows, plansFor, useLifetimeSeats } from '@/components/plan-picker'
+import { PlanPicker, PlanPrice, plansFor, useLifetimeSeats } from '@/components/plan-picker'
 import { track } from '@/lib/analytics'
 
 /**
@@ -65,8 +65,9 @@ export function ProCard({ preview = false, seatsLeft: initialSeats }: { preview?
 
           {!pro && (
             <>
-              <div className="mt-4">
-                <PlanRows plan={plan} onChange={setPlan} plans={plans} seatsLeft={seatsLeft} />
+              <div className="mt-5 grid gap-3">
+                <PlanPicker plan={plan} onChange={setPlan} plans={plans} />
+                <PlanPrice plan={plan} seatsLeft={seatsLeft} />
               </div>
               <p className="mt-3 text-[12.5px] leading-[1.45] text-ink-3 text-pretty">Your site requests are reviewed first.</p>
               {phase === 'failed' && <p role="status" className="mt-2 text-[12.5px] text-error-ink">Checkout didn&apos;t open. Try again.</p>}

@@ -1,11 +1,11 @@
 // components/plan-picker.tsx
 //
-// The plan choice. The /pro membership card shows all three plans as rows
-// (PlanRows), so every price is visible at once. The compact Pro offer in
-// the gallery uses one segmented control (PlanPicker) and the price it picks:
-// one track, one thumb, as in DESIGN.md › Segmented controls. Keyboard
-// changes jump without animating in both. Lifetime is the founding offer:
-// one payment, first 100 members; once sold out, the option goes.
+// The plan choice in the /pro membership card and the Pro offer: one
+// segmented control (Monthly, Yearly, Lifetime) and the one price it picks.
+// One track, one thumb, as in DESIGN.md › Segmented controls; a keyboard
+// change jumps without animating. Lifetime is the founding offer: one
+// payment, first 100 members. Its seats-left count shows beside its price
+// only when it's picked; once sold out, the option goes.
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -72,7 +72,8 @@ export function PlanPicker({ plan, onChange, plans }: { plan: Plan; onChange: (p
           className={[
             'relative z-[1] h-[26px] rounded-[7px] text-[12px] leading-none',
             'transition-colors duration-[var(--dur-2)] ease-[var(--ease-sig)]',
-            'focus-visible:outline-2 focus-visible:outline-pro',
+            // Important: the global :focus-visible rule (globals.css) is unlayered and would win.
+            'focus-visible:outline-2 focus-visible:outline-pro!',
             plan === p ? 'text-ink font-[600]' : 'text-ink-3 font-[500] hover:text-ink',
           ].join(' ')}
         >
@@ -104,67 +105,3 @@ export function plansFor(seatsLeft: number | null, soldOut: boolean): Plan[] {
   return soldOut || seatsLeft === 0 ? ['month', 'year'] : ['month', 'year', 'lifetime']
 }
 
-/**
- * All plans as one radio group of rows, each 44px or taller: the label and one
- * fact on the left, the price on the right. Lifetime adds a thin bar of the
- * founding seats taken. Arrow keys move the selection; Tab leaves the group.
- */
-export function PlanRows({ plan, onChange, plans, seatsLeft }: { plan: Plan; onChange: (p: Plan) => void; plans: Plan[]; seatsLeft: number | null }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([])
-  const at = Math.max(0, plans.indexOf(plan))
-
-  function onKey(e: KeyboardEvent) {
-    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
-    const next = (at + step + plans.length) % plans.length
-    onChange(plans[next])
-    refs.current[next]?.focus()
-  }
-
-  return (
-    <div role="radiogroup" aria-label="Plan" onKeyDown={onKey} className="grid gap-1.5">
-      {plans.map((p, i) => {
-        const on = plan === p
-        const note = p === 'year' ? `Save ${YEARLY_SAVING}%`
-          : p === 'lifetime' ? (seatsLeft == null ? `First ${LIFETIME_CAP} members` : `${seatsLeft} of ${LIFETIME_CAP} left`)
-          : null
-        const taken = p === 'lifetime' && seatsLeft != null ? (LIFETIME_CAP - seatsLeft) / LIFETIME_CAP : null
-        return (
-          <button
-            key={p} ref={el => { refs.current[i] = el }}
-            type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1}
-            onClick={() => onChange(p)}
-            className={[
-              'group grid grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 min-h-11 px-3 py-2.5 rounded-[10px] border text-left',
-              'transition-[border-color,background-color] duration-[var(--dur-2)] ease-[var(--ease-sig)] active:scale-[0.99] motion-reduce:active:scale-100',
-              // Important: the global :focus-visible rule (globals.css) is unlayered and would win.
-              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pro!',
-              on ? 'border-foreground/55 bg-foreground/[0.035]' : 'border-edge hover:border-foreground/25',
-            ].join(' ')}
-          >
-            {/* The radio: a ring, filled when chosen. */}
-            <span aria-hidden className={'size-4 rounded-full border grid place-items-center transition-colors duration-[var(--dur-2)] ' + (on ? 'border-foreground' : 'border-edge-strong group-hover:border-foreground/40')}>
-              <span className={'size-2 rounded-full bg-foreground transition-[opacity,transform] duration-[var(--dur-2)] ease-[var(--ease-sig)] ' + (on ? 'opacity-100 scale-100' : 'opacity-0 scale-50')} />
-            </span>
-            <span className="min-w-0">
-              <span className="flex items-baseline gap-2">
-                <span className={'text-[13.5px] ' + (on ? 'font-[600] text-ink' : 'font-[500] text-ink-2')}>{LABEL[p]}</span>
-                {note && <span className="text-[12px] text-ink-3 truncate">{note}</span>}
-              </span>
-              {taken != null && (
-                <span aria-hidden className="mt-2 block h-[3px] w-full max-w-[140px] rounded-full bg-foreground/[0.08] overflow-hidden">
-                  <span className="block h-full rounded-full bg-ink-3" style={{ width: `${Math.max(2, taken * 100)}%` }} />
-                </span>
-              )}
-            </span>
-            <span className="flex items-baseline gap-1 justify-self-end">
-              <span className="text-[15px] font-[640] text-ink tabular-nums">{dollars(p)}</span>
-              <span className="text-[12px] text-ink-3">{UNIT[p]}</span>
-            </span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
