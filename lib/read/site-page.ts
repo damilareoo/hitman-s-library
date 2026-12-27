@@ -4,6 +4,7 @@
 // image. Built from stored rows only; the panel still loads the full detail.
 import { cache } from 'react'
 import { getSql } from '@/lib/db'
+import { liveCapture } from '@/lib/media'
 import { resolveSite } from '@/lib/read/resolve-site'
 import { getSiteDetail } from '@/lib/read/site-detail'
 import { nameColors } from '@/lib/tokens/roles'
@@ -55,7 +56,7 @@ export const loadSitePage = cache(async (slug: string): Promise<SitePage | null>
     domain: getDomain(detail.url),
     kind: row.kind && row.kind !== UNSORTED ? displayKind(row.kind) : null,
     // Our card first (the capture on its own colour), then what the site had.
-    image: toHttps(row.card_url) ?? toHttps(row.thumbnail_optimized_url) ?? toHttps(row.thumbnail_url) ?? detail.screenshot_url,
+    image: toHttps(liveCapture(row.card_url)) ?? toHttps(row.thumbnail_optimized_url) ?? toHttps(row.thumbnail_url) ?? detail.screenshot_url,
     addedAt: detail.created_at,
     colors,
     fonts,
