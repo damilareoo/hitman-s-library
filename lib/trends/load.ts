@@ -48,7 +48,7 @@ export async function loadTrendSites(): Promise<TrendSite[]> {
   }))
 }
 
-const KEY = 'https://hitmanslibrary.xyz/__internal/trends/v3'
+const KEY = 'https://hitmanslibrary.xyz/__internal/trends/v4'
 
 export async function trendsCached(): Promise<Trends> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default

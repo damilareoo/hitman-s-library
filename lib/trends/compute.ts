@@ -14,6 +14,8 @@ export interface Example { slug: string; thumb: string | null }
 /** A real capture of a site using a typeface, to crop its top (where headings usually sit). */
 export interface Specimen { slug: string; image: string; heading: boolean }
 export interface Share { recent: number; earlier: number }
+/** One site in the colour census: its most vivid colour, or its ground when it has none. */
+export interface Sliver { slug: string; hex: string; vivid: boolean }
 export interface TrendRow { name: string; recent: number; earlier: number; examples: Example[]; specimen?: Specimen | null }
 export interface Trends {
   recentCount: number
@@ -24,6 +26,10 @@ export interface Trends {
   fonts: TrendRow[]
   /** Shares of sites by accent family; hex is a real accent from the family, for search. */
   hues: (TrendRow & { hex: string | null })[]
+  /** Every site as one sliver of its colour, ordered by hue: this month's, then the ones before. */
+  census: { recent: Sliver[]; earlier: Sliver[] }
+  /** When the first site was added: the issue number counts months from it. */
+  firstAt: string | null
 }
 
 export { isSystemFont, isSerif } from '@/lib/tokens/font-kind'
@@ -81,6 +87,20 @@ function accentOf(colors: string[]): string | null {
 
 const share = (n: number, of: number) => (of ? n / of : 0)
 
+/**
+ * The census: each site as a sliver of its accent, ordered round the colour
+ * wheel from red (pinks wrap back to sit after purple), then the sites with
+ * no vivid colour at the end as their own ground, dark to light.
+ */
+export function censusOf(list: TrendSite[]): Sliver[] {
+  const rows = list.filter(x => x.slug).map(x => {
+    const a = accentOf(x.colors)
+    return { slug: x.slug!, hex: (a ?? x.colors[0] ?? '#808080').toLowerCase(), vivid: Boolean(a) }
+  })
+  const key = (r: Sliver) => { const [h, , l] = hsl(r.hex); return r.vivid ? (h + 20) % 360 : 1000 + l }
+  return rows.sort((a, b) => key(a) - key(b) || a.slug.localeCompare(b.slug))
+}
+
 export function computeTrends(sites: TrendSite[], now = new Date()): Trends {
   const cutoff = now.getTime() - 30 * 864e5
   const clean = cleanFonts(sites)
@@ -119,6 +139,8 @@ export function computeTrends(sites: TrendSite[], now = new Date()): Trends {
   return {
     recentCount: recent.length,
     earlierCount: earlier.length,
+    census: { recent: censusOf(recent), earlier: censusOf(earlier) },
+    firstAt: clean.reduce<string | null>((m, x) => (!m || x.addedAt < m ? x.addedAt : m), null),
     serif: pct(x => x.fonts.some(isSerif)),
     dark: pct(x => Boolean(x.colors[0]) && hsl(x.colors[0])[2] < 0.3),
     // Every face more than one site uses (or any new one), for the movers.

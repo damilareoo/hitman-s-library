@@ -561,15 +561,3 @@ html.lenis body {
   .card-enter { animation: none; }
 }
 
-/* A share bar growing to its value from the left, once, as its card enters. */
-@keyframes bar-grow {
-  from { transform: scaleX(0); }
-}
-.bar-grow {
-  transform-origin: left;
-  animation: bar-grow 300ms var(--ease-sig) both;
-  animation-delay: calc(var(--i, 0) * 30ms + 80ms);
-}
-@media (prefers-reduced-motion: reduce) {
-  .bar-grow { animation: none; }
-}
