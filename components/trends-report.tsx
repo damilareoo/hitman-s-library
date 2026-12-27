@@ -113,13 +113,13 @@ function CensusBand({ id, label, slivers, tall, active, setActive, focus }: {
           >
             {slivers.map((s, i) => (
               <span key={s.slug} id={`${uid}-${i}`} role="option" aria-selected={mine === i} aria-label={`${domain(s.slug)}, ${s.hex}`}
-                className="flex-1 min-w-0 h-full transition-opacity duration-200 ease-[var(--ease-sig)]"
-                style={{ background: s.hex, opacity: focus && active === null && s.family !== focus ? 0.22 : 1 }} />
+                className="flex-1 min-w-0 h-full transition-[filter] duration-200 ease-[var(--ease-sig)] motion-reduce:transition-none"
+                style={{ background: s.hex, filter: focus && active === null && s.family !== focus ? 'grayscale(1) contrast(0.85)' : undefined }} />
             ))}
           </div>
         </ArriveReveal>
         {/* The active sliver, marked under the band rather than over the colour. */}
-        <span aria-hidden="true" className="absolute -bottom-2.5 h-0.5 bg-foreground transition-opacity duration-100"
+        <span aria-hidden="true" className="sm:hidden absolute -bottom-2.5 h-0.5 bg-foreground transition-opacity duration-100"
           style={{ left: `${((mine ?? 0) / n) * 100}%`, width: `max(3px, ${100 / n}%)`, opacity: mine === null ? 0 : 1 }} />
       </div>
     </div>
@@ -133,7 +133,16 @@ function Census({ census, h }: { census: Head['census']; h: Highlights }) {
   const focus = up?.name ?? null
   return (
     <div>
-      <div className="flex flex-col gap-3">
+      <div className="relative flex flex-col gap-3">
+        {/* On wider screens the pointed-at sliver is marked by one line through both bands. */}
+        {active && (
+          <div aria-hidden="true" className={RAIL + ' max-sm:hidden absolute -inset-y-1.5 inset-x-0 pointer-events-none z-10'}>
+            <div className="col-start-2 relative">
+              <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground"
+                style={{ left: `${((active.i + 0.5) / census[active.band].length) * 100}%` }} />
+            </div>
+          </div>
+        )}
         <CensusBand id="earlier" label="Before" slivers={census.earlier} active={active} setActive={setActive} focus={focus} />
         <CensusBand id="recent" label="This month" slivers={census.recent} tall active={active} setActive={setActive} focus={focus} />
       </div>
