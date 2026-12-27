@@ -68,6 +68,11 @@ function shareEnv(env: Env, ...keys: string[]) {
 
 const FALLBACK_HEADER = 'x-hl-fallback'
 
+/** The uptime check marks itself so it reads the cache without refreshing it. Harmless if forged. */
+function isProbe(request: Request): boolean {
+  return request.headers.get('x-hl-probe') === '1'
+}
+
 /**
  * Keep a rendered answer in this data centre's cache, unless its render
  * failed. Reads the whole body first: a streamed page only shows a failure,
@@ -229,8 +234,10 @@ async function handle(request: Request, env: Env, ctx: Ctx, url: URL): Promise<R
   }
 
   if (hit) {
-    // Stale: answer now, refresh once in the background.
-    ctx.waitUntil(render().then(() => {}, () => { /* keep serving the stale copy */ }))
+    // Stale: answer now, refresh once in the background. The uptime check
+    // (.github/workflows/uptime.yml) only reads: it never starts a refresh,
+    // so polling every 15 minutes never wakes Neon.
+    if (!isProbe(request)) ctx.waitUntil(render().then(() => {}, () => { /* keep serving the stale copy */ }))
     return forBrowser(hit, 'STALE')
   }
 

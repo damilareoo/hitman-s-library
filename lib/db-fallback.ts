@@ -49,8 +49,9 @@ const PREFIX = 'q/'
 
 const READ = /^\s*\(?\s*(select|with)\b/i
 const WRITE = /\b(insert|update|delete|merge|truncate|alter|create|drop|grant|nextval|setval|pg_advisory\w*|for\s+update|for\s+share)\b/i
-// Tables whose rows are personal, secret or per-request. Their reads are never kept.
-const PRIVATE = /\b(users|sessions|login_tokens|api_keys|comp_grants|subscriptions|pro_users|pro_tries|user_data|watches|rate_events|paddle_events|bachs_events|taste_subscribers|trend_sends|kit_downloads|admin_\w+)\b/i
+// Tables whose rows are personal, secret or per-request (requests carry emails
+// and notes; visits carry visitor ids). Their reads are never kept.
+const PRIVATE = /\b(users|sessions|design_requests|hits|vitals|bot_hits|beacon_queue|login_tokens|api_keys|comp_grants|subscriptions|pro_users|pro_tries|user_data|watches|rate_events|paddle_events|bachs_events|taste_subscribers|trend_sends|kit_downloads|admin_\w+)\b/i
 
 /** Whether a query's answer may be kept and served when Neon is down. */
 export function isKeepable(text: string): boolean {

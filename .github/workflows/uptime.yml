@@ -2,7 +2,9 @@
 # does and fail if it is not the library. GitHub emails a failed scheduled run
 # to whoever last changed this file's schedule.
 #
-# It reads the cached page (no cache-busting), so it never wakes Neon itself.
+# It reads the cached page and sends x-hl-probe, which tells the Worker not to
+# refresh a stale copy, so it never wakes Neon (except right after a deploy,
+# when the cache is empty and the first visitor renders anyway).
 # Fails when:
 # - the page is not a 200, or is missing the library ("All sites")
 # - the page carries a failed server render (the 26 December 2026 outage)
@@ -25,7 +27,7 @@ jobs:
           url=https://hitmanslibrary.xyz/
           ok=0
           for attempt in 1 2 3; do
-            status=$(curl -sS -L -m 30 -A 'HitmansLibraryUptime/1.0' -D headers.txt -o page.html -w '%{http_code}' "$url" || echo 000)
+            status=$(curl -sS -L -m 30 -A 'HitmansLibraryUptime/1.0' -H 'x-hl-probe: 1' -D headers.txt -o page.html -w '%{http_code}' "$url" || echo 000)
             if [ "$status" = 200 ] && grep -q 'All sites' page.html && ! grep -qF '$RX=' page.html && ! grep -qE '[0-9a-z]+:E\{\\?"digest' page.html; then ok=1; break; fi
             echo "Attempt $attempt: status $status"; sleep 20
           done

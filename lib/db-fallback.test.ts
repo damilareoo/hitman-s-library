@@ -28,7 +28,7 @@ describe('isKeepable', () => {
     expect(isKeepable('SELECT * FROM design_sources FOR UPDATE')).toBe(false)
   })
   test('anything touching accounts, keys, payments or rate limits is never kept', () => {
-    for (const t of ['users', 'sessions', 'login_tokens', 'api_keys', 'comp_grants', 'pro_users', 'rate_events', 'user_data', 'subscriptions'])
+    for (const t of ['users', 'sessions', 'design_requests', 'hits', 'vitals', 'login_tokens', 'api_keys', 'comp_grants', 'pro_users', 'rate_events', 'user_data', 'subscriptions'])
       expect(isKeepable(`SELECT * FROM ${t} WHERE id = $1`)).toBe(false)
   })
 })

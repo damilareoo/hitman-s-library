@@ -3,7 +3,7 @@ import { Database } from 'bun:sqlite'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BotDb } from '@/lib/edge/bot-count'
-import { COLUMNS, enqueue, flushQueue, insertRows, type BeaconRow, type InsertSql } from './queue'
+import { COLUMNS, enqueue, flushQueue, insertRows, type BeaconRow, type InsertSql, type TransactionSql } from './queue'
 import { ingest } from './ingest'
 
 // D1's prepare/bind/run/all over a real SQLite database.
@@ -28,16 +28,25 @@ function freshQueue() {
   return { db, binding: d1(db) }
 }
 
-function recordingSql(fail = false) {
+// Neon's client as flushQueue sees it: query() builds a lazy query, and
+// transaction() runs a list of them all-or-nothing.
+function recordingSql(fail: false | 'all' | 'vitals' = false) {
   const calls: { text: string; rows: any[] }[] = []
-  const sql: InsertSql = {
-    async query(text, params) {
-      if (fail) throw new Error('402 quota')
-      calls.push({ text, rows: JSON.parse(params[0] as string) })
+  const transactions: number[] = []
+  const sql: InsertSql & TransactionSql = {
+    query(text, params) {
+      const q = { text, rows: JSON.parse(params[0] as string) }
+      return { then: (res: any, rej: any) => (fail === 'all' ? Promise.reject(new Error('402 quota')) : (calls.push(q), Promise.resolve([]))).then(res, rej), q } as any
+    },
+    async transaction(queries) {
+      const qs = queries.map((x: any) => x.q)
+      if (fail === 'all' || (fail === 'vitals' && qs.some((q: any) => q.text.includes('INTO vitals')))) throw new Error('402 quota')
+      calls.push(...qs)
+      transactions.push(qs.length)
       return []
     },
   }
-  return { sql, calls }
+  return { sql, calls, transactions }
 }
 
 const hit = (n: number): BeaconRow => ({ table: 'hits', row: { at: `2026-12-27T10:00:0${n}.000Z`, kind: 'view', visitor: 'v' + n, session: 's', landing: false } })
@@ -74,17 +83,40 @@ describe('queue', () => {
     expect(q.db.prepare('SELECT count(*) n FROM beacon_queue').get()).toEqual({ n: 0 })
   })
 
-  test('when Neon refuses, nothing leaves D1', async () => {
+  test('when Neon refuses, every row goes back into the queue, time intact', async () => {
     await enqueue(q.binding, [hit(1), hit(2)])
-    await expect(flushQueue(q.binding, recordingSql(true).sql)).rejects.toThrow('402')
-    expect(q.db.prepare('SELECT count(*) n FROM beacon_queue').get()).toEqual({ n: 2 })
+    await expect(flushQueue(q.binding, recordingSql('all').sql)).rejects.toThrow('402')
+    const left = q.db.prepare('SELECT row FROM beacon_queue ORDER BY id').all() as { row: string }[]
+    expect(left.map(r => JSON.parse(r.row).at)).toEqual(['2026-12-27T10:00:01.000Z', '2026-12-27T10:00:02.000Z'])
+  })
+
+  test('hits and vitals commit together: a half-failed move inserts nothing, so a retry duplicates nothing', async () => {
+    await enqueue(q.binding, [hit(1), vital(1)])
+    const broken = recordingSql('vitals')
+    await expect(flushQueue(q.binding, broken.sql)).rejects.toThrow('402')
+    expect(broken.calls).toHaveLength(0)
+    const ok = recordingSql()
+    expect(await flushQueue(q.binding, ok.sql)).toBe(2)
+    expect(ok.transactions).toEqual([2])
+    expect(ok.calls.flatMap(c => c.rows)).toHaveLength(2)
+  })
+
+  test('two moves at once never insert the same row', async () => {
+    await enqueue(q.binding, Array.from({ length: 9 }, (_, i) => hit(i)))
+    const a = recordingSql()
+    const b = recordingSql()
+    const [na, nb] = await Promise.all([flushQueue(q.binding, a.sql, 2), flushQueue(q.binding, b.sql, 2)])
+    expect(na + nb).toBe(9)
+    const visitors = [...a.calls, ...b.calls].flatMap(c => c.rows.map(r => r.visitor))
+    expect(new Set(visitors).size).toBe(9)
+    expect(visitors).toHaveLength(9)
   })
 
   test('large queues move in batches', async () => {
     await enqueue(q.binding, Array.from({ length: 7 }, (_, i) => hit(i)))
     const { sql, calls } = recordingSql()
     expect(await flushQueue(q.binding, sql, 3)).toBe(7)
-    expect(calls).toHaveLength(3)
+    expect(calls.map(c => c.rows.length)).toEqual([3, 3, 1])
   })
 
   test('the stored row keeps the moment it was recorded', async () => {

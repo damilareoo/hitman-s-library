@@ -27,13 +27,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      # pg_dump needs a direct connection, not Neon's pooler (PgBouncer): the
+      # direct host is the same address without "-pooler".
       - name: Dump (pg_dump 17, matching the server)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
           docker run --rm -e DATABASE_URL postgres:17 \
-            sh -c 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges' > db.dump
+            sh -c 'pg_dump "$(printf %s "$DATABASE_URL" | sed "s/-pooler\././")" --format=custom --no-owner --no-privileges' > db.dump
           size=$(stat -c %s db.dump)
           echo "Dump size: $size bytes"
           # A healthy dump is megabytes; a tiny one means something went wrong.
