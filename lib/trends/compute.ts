@@ -9,10 +9,12 @@
 import { hsl } from '@/lib/pro/palette'
 import { hexToOklab } from '@/lib/tokens/color'
 
-export interface TrendSite { id?: number; slug?: string; thumb?: string | null; addedAt: string; fonts: string[]; colors: string[]; kind: string }
+export interface TrendSite { id?: number; slug?: string; thumb?: string | null; capture?: string | null; addedAt: string; fonts: string[]; headingFonts?: string[]; colors: string[]; kind: string }
 export interface Example { slug: string; thumb: string | null }
+/** A real capture of a site using a typeface, to crop its top (where headings usually sit). */
+export interface Specimen { slug: string; image: string; heading: boolean }
 export interface Share { recent: number; earlier: number }
-export interface TrendRow { name: string; recent: number; earlier: number; examples: Example[] }
+export interface TrendRow { name: string; recent: number; earlier: number; examples: Example[]; specimen?: Specimen | null }
 export interface Trends {
   recentCount: number
   earlierCount: number
@@ -25,7 +27,39 @@ export interface Trends {
 }
 
 export { isSystemFont, isSerif } from '@/lib/tokens/font-kind'
-import { isSystemFont, isSerif } from '@/lib/tokens/font-kind'
+import { isSerif } from '@/lib/tokens/font-kind'
+import { familyName, familyKey } from '@/lib/font-name'
+
+/**
+ * A site's typefaces as readable names, one per family: junk, icon fonts and
+ * system faces dropped, spellings of one family ("suisseIntl", "Suisse Intl")
+ * merged under the name the library sees most.
+ */
+function cleanFonts(sites: TrendSite[]) {
+  const seen = new Map<string, Map<string, number>>()
+  const named = sites.map(s => {
+    const pick = (list: string[] = []) => {
+      const out = new Map<string, string>()
+      for (const raw of list) {
+        const n = familyName(raw)
+        if (!n) continue
+        const k = familyKey(n)
+        out.set(k, n)
+      }
+      return out
+    }
+    const fonts = pick(s.fonts), heading = pick(s.headingFonts)
+    for (const [k, n] of fonts) { const m = seen.get(k) ?? new Map(); m.set(n, (m.get(n) ?? 0) + 1); seen.set(k, m) }
+    return { s, fonts, heading }
+  })
+  // The common spelling wins; ties go to the one with spaces and capitals.
+  const label = new Map([...seen].map(([k, m]) => [k, [...m].sort((a, b) => b[1] - a[1] || (b[0].match(/[\sA-Z]/g)?.length ?? 0) - (a[0].match(/[\sA-Z]/g)?.length ?? 0))[0][0]]))
+  return named.map(({ s, fonts, heading }) => ({
+    ...s,
+    fonts: [...fonts.keys()].map(k => label.get(k)!),
+    headingFonts: [...heading.keys()].filter(k => fonts.has(k)).map(k => label.get(k)!),
+  }))
+}
 
 const FAMILIES: [string, number][] = [['Red', 10], ['Orange', 45], ['Yellow', 70], ['Green', 160], ['Teal', 195], ['Blue', 250], ['Purple', 290], ['Pink', 340], ['Red', 360]]
 /** The typical shade of each family, for picking a representative real accent. */
@@ -49,7 +83,7 @@ const share = (n: number, of: number) => (of ? n / of : 0)
 
 export function computeTrends(sites: TrendSite[], now = new Date()): Trends {
   const cutoff = now.getTime() - 30 * 864e5
-  const clean = sites.map(s => ({ ...s, fonts: s.fonts.filter(f => !isSystemFont(f)) }))
+  const clean = cleanFonts(sites)
   const recent = clean.filter(s => new Date(s.addedAt).getTime() > cutoff)
   const earlier = clean.filter(s => new Date(s.addedAt).getTime() <= cutoff)
   const count = <K extends string>(list: TrendSite[], keys: (s: TrendSite) => K[]) => {
@@ -68,6 +102,15 @@ export function computeTrends(sites: TrendSite[], now = new Date()): Trends {
       .sort((a, b) => b.recent - a.recent || b.earlier - a.earlier)
       .slice(0, top)
   }
+  // A capture to crop for a face: newest first, a site that sets its headings
+  // in it before one that only uses it somewhere, from the whole library
+  // (most of this month's additions only have a share image).
+  const byNewest = [...clean].sort((x, y) => y.addedAt.localeCompare(x.addedAt))
+  const specimenOf = (name: string): Specimen | null => {
+    const withCapture = byNewest.filter(x => x.slug && x.capture && x.fonts.includes(name))
+    const hit = withCapture.find(x => x.headingFonts.includes(name)) ?? withCapture[0]
+    return hit ? { slug: hit.slug!, image: hit.capture!, heading: hit.headingFonts.includes(name) } : null
+  }
   const pct = (pred: (s: TrendSite) => boolean): Share => ({
     recent: share(recent.filter(pred).length, recent.length),
     earlier: share(earlier.filter(pred).length, earlier.length),
@@ -78,7 +121,10 @@ export function computeTrends(sites: TrendSite[], now = new Date()): Trends {
     earlierCount: earlier.length,
     serif: pct(x => x.fonts.some(isSerif)),
     dark: pct(x => Boolean(x.colors[0]) && hsl(x.colors[0])[2] < 0.3),
-    fonts: table(x => x.fonts, false, 8),
+    // Every face more than one site uses (or any new one), for the movers.
+    fonts: table(x => x.fonts, false, 60)
+      .filter(f => f.recent >= 1 || f.earlier >= 2)
+      .map(f => ({ ...f, specimen: specimenOf(f.name) })),
     // A real accent from the family, the one nearest its typical shade, so the
     // search it opens finds the family rather than one odd tint of it.
     hues: table(family, true, 9).map(row => {

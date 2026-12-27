@@ -11,6 +11,7 @@ import { kitFonts } from '@/lib/tokens/files'
 import { displayKind, UNSORTED } from '@/lib/categories'
 import { getDomain } from '@/lib/get-domain'
 import { fontName } from '@/lib/font-name'
+import { cleanImageUrl } from '@/lib/secure-url'
 import { siteName, shortName } from '@/lib/short-name'
 
 export { siteName, shortName }
@@ -31,7 +32,6 @@ export interface SitePage {
   fonts: { role: string; family: string }[]
 }
 
-const toHttps = (u: unknown) => (typeof u === 'string' && u ? u.replace(/^http:\/\//, 'https://') : null)
 
 /** One lookup per request, shared by the metadata and the page body. */
 export const loadSitePage = cache(async (slug: string): Promise<SitePage | null> => {
@@ -55,7 +55,7 @@ export const loadSitePage = cache(async (slug: string): Promise<SitePage | null>
     domain: getDomain(detail.url),
     kind: row.kind && row.kind !== UNSORTED ? displayKind(row.kind) : null,
     // Our card first (the capture on its own colour), then what the site had.
-    image: toHttps(row.card_url) ?? toHttps(row.thumbnail_optimized_url) ?? toHttps(row.thumbnail_url) ?? detail.screenshot_url,
+    image: cleanImageUrl(row.card_url) ?? cleanImageUrl(row.thumbnail_optimized_url) ?? cleanImageUrl(row.thumbnail_url) ?? detail.screenshot_url,
     addedAt: detail.created_at,
     colors,
     fonts,

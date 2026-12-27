@@ -4,10 +4,10 @@
 // fell, and the serif and dark-page shares. The email's sentences are written
 // from the same picks (lib/email/trends-briefing.ts), so the two never disagree.
 // Pure; works on the cached report, so it costs no extra query.
-import type { Example, Share, Trends } from './compute'
+import type { Example, Share, Specimen, Trends } from './compute'
 
 export interface Move { now: number; before: number }
-export interface FontHighlight extends Move { name: string; examples: Example[] }
+export interface FontHighlight extends Move { name: string; examples: Example[]; specimen: Specimen | null }
 export interface HueHighlight extends Move { name: string; hex: string | null; examples: Example[] }
 export interface Highlights {
   /** A face used by at least two new sites, gaining share. */
@@ -23,7 +23,7 @@ const shareOf = (n: number, of: number) => (of ? n / of : 0)
 export function highlights(t: Trends): Highlights {
   const rising = t.fonts
     .filter(f => f.recent >= 2)
-    .map(f => ({ name: f.name, now: shareOf(f.recent, t.recentCount), before: shareOf(f.earlier, t.earlierCount), examples: (f.examples ?? []).slice(0, 3) }))
+    .map(f => ({ name: f.name, now: shareOf(f.recent, t.recentCount), before: shareOf(f.earlier, t.earlierCount), examples: (f.examples ?? []).slice(0, 3), specimen: f.specimen ?? null }))
     .sort((a, b) => (b.now - b.before) - (a.now - a.before))[0]
   const hues = t.hues
     .filter(h => h.name !== 'Neutral')
