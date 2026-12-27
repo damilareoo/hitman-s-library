@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { storedHeaders, browserHeaders, STORED_AT } from './edge-cache'
+import { storedHeaders, browserHeaders, STORED_AT, isErrorRender, storedAt, FALLBACK_FRESH_SECONDS } from './edge-cache'
 
 test('the stored copy is kept at the edge for a day, stamped with its age', () => {
   const s = storedHeaders(new Headers({ 'cache-control': 'public, s-maxage=60', vary: 'rsc' }), 1000)
@@ -99,5 +99,36 @@ describe('freshSeconds', () => {
     expect(freshSeconds('page', '/site/linear.app')).toBe(21600)
     expect(freshSeconds('page', '/privacy-extra')).toBe(21600)
     expect(freshSeconds('api', '/api/design/filter-advanced')).toBe(1800)
+  })
+})
+
+describe('isErrorRender', () => {
+  test('an HTML page carrying a streamed server error', () => {
+    const html = '<script>self.__next_f.push([1,"12:E{\\"digest\\":\\"4126033893\\"}\\n"])</script>'
+    expect(isErrorRender(html)).toBe(true)
+  })
+  test('a raw RSC payload carrying an error row', () => {
+    expect(isErrorRender('0:["$","div",null,{}]\n1f:E{"digest":"99"}\n')).toBe(true)
+  })
+  test('the client-render fallback React emits for a failed Suspense boundary', () => {
+    expect(isErrorRender('<script>$RX=function(b,c,d,e,f){}</script>')).toBe(true)
+  })
+  test('a healthy page, even one that says "digest" in its copy', () => {
+    expect(isErrorRender('<button aria-label="Weekly digest">Digest</button><script>self.__next_f.push([1,"3:I[1,[],\\"\\"]"])</script>')).toBe(false)
+  })
+})
+
+describe('storedAt', () => {
+  test('a live copy is stamped now', () => {
+    expect(storedAt(1_000_000, 1800, false)).toBe(1_000_000)
+  })
+  test('a fallback copy turns stale five minutes after it was stored', () => {
+    const now = 10_000_000_000
+    const fresh = 6 * 60 * 60
+    const at = storedAt(now, fresh, true)
+    expect((now - at) / 1000).toBe(fresh - FALLBACK_FRESH_SECONDS)
+  })
+  test('a window shorter than five minutes is not pushed into the future', () => {
+    expect(storedAt(5000, 60, true)).toBe(5000)
   })
 })

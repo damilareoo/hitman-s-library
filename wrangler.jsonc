@@ -26,13 +26,19 @@
 	// The deployed version id keys the edge cache, so a deploy never serves old HTML.
 	// Screenshots, thumbnails and clips, served from media.hitmanslibrary.xyz.
 	"r2_buckets": [
-		{ "binding": "MEDIA", "bucket_name": "hitmans-library-media" }
+		{ "binding": "MEDIA", "bucket_name": "hitmans-library-media" },
+		// Private (no public domain): last good read answers (lib/db-fallback.ts, q/)
+		// and nightly database backups (.github/workflows/backup.yml, backups/).
+		{ "binding": "FALLBACK", "bucket_name": "hitmans-library-fallback" }
 	],
-	// Crawler counts (lib/edge/bot-count.ts): kept out of Neon so crawlers never wake it.
-	// Schema: d1/001-bot-hits.sql (wrangler d1 execute hitman-bot-hits --remote --file ...).
+	// Crawler counts (lib/edge/bot-count.ts) and the visit queue (lib/beacon/queue.ts):
+	// kept out of Neon so crawlers and visits never wake it.
+	// Schema: d1/*.sql (wrangler d1 execute hitman-bot-hits --remote --file ...).
 	"d1_databases": [
 		{ "binding": "BOT_DB", "database_name": "hitman-bot-hits", "database_id": "ebdc4222-8d1a-47c0-9ca1-640954965c41" }
 	],
+	// Moves queued visits into Neon once a day (cloudflare-worker.ts › scheduled).
+	"triggers": { "crons": ["15 4 * * *"] },
 	"version_metadata": {
 		"binding": "CF_VERSION_METADATA"
 	},

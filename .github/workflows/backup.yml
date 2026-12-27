@@ -1,0 +1,52 @@
+# Nightly database backup into the private R2 bucket (hitmans-library-fallback,
+# backups/<date>.dump, kept 30 days by a lifecycle rule).
+#
+# Why: on 26 December 2026 Neon's free plan ran out of compute and refused every
+# connection, pg_dump included. There was no copy of the library anywhere else,
+# so a fresh free project could not take over. With this, one can: create a new
+# Neon project, `pg_restore --no-owner -d "$NEW_URL" backup.dump`, and point
+# DATABASE_URL at it.
+#
+# The repo is public, so these logs are too: the dump never touches the log or
+# an artifact; it streams to a file and straight into R2.
+name: Backup
+on:
+  schedule:
+    - cron: '40 3 * * *'   # daily 03:40 UTC, before the 04:15 visit move
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Dump (pg_dump 17, matching the server)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          docker run --rm -e DATABASE_URL postgres:17 \
+            sh -c 'pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges' > db.dump
+          size=$(stat -c %s db.dump)
+          echo "Dump size: $size bytes"
+          # A healthy dump is megabytes; a tiny one means something went wrong.
+          if [ "$size" -lt 1000000 ]; then echo "::error::Dump is only $size bytes"; exit 1; fi
+      - name: Upload to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          key="backups/$(date -u +%F).dump"
+          bunx wrangler r2 object put "hitmans-library-fallback/$key" --file db.dump --content-type application/octet-stream --remote
+          echo "Stored $key"
+      - name: Remove the local copy
+        if: always()
+        run: rm -f db.dump

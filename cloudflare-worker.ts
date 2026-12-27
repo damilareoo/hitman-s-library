@@ -16,7 +16,15 @@
 //
 // What never is: admin, cron, the preview proxy, forms, unsubscribe, Next's
 // client-navigation (RSC) requests, anything carrying the admin cookie, and any
-// response that sets a cookie or is not a 200.
+// response that sets a cookie or is not a 200, and no page whose render failed
+// (Next still answers those 200; lib/edge/edge-cache.ts › isErrorRender).
+//
+// When Neon will not answer, reads come from their last good copy in R2
+// (lib/db-fallback.ts). Pages built that way are marked x-hl-fallback and kept
+// for five minutes only, so live data returns as soon as Neon does.
+//
+// Visits go to a D1 queue, not Neon (lib/beacon/queue.ts); the daily cron
+// below moves them across in one batch.
 
 // @ts-ignore: produced by `opennextjs-cloudflare build` (absent before a build)
 import openNext from './.open-next/worker.js'
@@ -31,7 +39,11 @@ import { httpsRedirect } from './lib/edge/https'
 import { headAsGet, withoutBody } from './lib/edge/head'
 import { botPath, countBot, type BotDb } from './lib/edge/bot-count'
 import { ingest } from './lib/beacon/ingest'
-import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, storedHeaders, type CacheState } from './lib/edge/edge-cache'
+import { STORED_AT, browserHeaders, cacheKey, cacheKind, freshSeconds, isErrorRender, storedAt, storedHeaders, type CacheState } from './lib/edge/edge-cache'
+import type { FallbackBucket, FallbackScope } from './lib/db-fallback'
+import { fallbackScope } from './lib/db-fallback-scope'
+import { enqueue, flushQueue } from './lib/beacon/queue'
+import { getSql } from './lib/db'
 
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void
@@ -42,8 +54,10 @@ interface Env {
   DATABASE_URL?: string
   DEV_BYPASS?: string
   CSP_ENFORCE?: string
-  /** D1 database for crawler counts (lib/edge/bot-count.ts). */
+  /** D1 database for crawler counts (lib/edge/bot-count.ts) and the visit queue (lib/beacon/queue.ts). */
   BOT_DB?: BotDb
+  /** Private R2 bucket: last good read answers (lib/db-fallback.ts) and nightly backups. */
+  FALLBACK?: FallbackBucket
   [key: string]: unknown
 }
 
@@ -52,9 +66,24 @@ function shareEnv(env: Env, ...keys: string[]) {
   for (const k of keys) if (typeof env[k] === 'string' && !process.env[k]) process.env[k] = env[k] as string
 }
 
-async function store(cache: Cache, key: Request, res: Response, at = Date.now()): Promise<void> {
+const FALLBACK_HEADER = 'x-hl-fallback'
+
+/**
+ * Keep a rendered answer in this data centre's cache, unless its render
+ * failed. Reads the whole body first: a streamed page only shows a failure,
+ * or a fallback read, once it has finished.
+ */
+async function store(cache: Cache, key: Request, res: Response, fresh: number, scope: FallbackScope | undefined): Promise<void> {
   if (res.status !== 200 || res.headers.has('set-cookie')) return
-  await cache.put(key, new Response(res.body, { status: 200, headers: storedHeaders(res.headers, at) }))
+  const body = await res.text()
+  if (isErrorRender(body)) {
+    console.error('[edge-cache] not storing a failed render of', new URL(key.url).pathname)
+    return
+  }
+  const fromFallback = scope?.usedFallback === true
+  const headers = storedHeaders(res.headers, storedAt(Date.now(), fresh, fromFallback))
+  if (fromFallback) headers.set(FALLBACK_HEADER, '1')
+  await cache.put(key, new Response(body, { status: 200, headers }))
 }
 
 function forBrowser(res: Response, state: CacheState): Response {
@@ -106,10 +135,26 @@ function previewOriginFor(url: URL): string {
 
 export default {
   async fetch(request: Request, env: Env, ctx: Ctx): Promise<Response> {
-    // HEAD (link checkers, uptime monitors): the GET's answer, without its body.
-    const get = headAsGet(request)
-    if (get) return withoutBody(await serve(get, env, ctx))
-    return serve(request, env, ctx)
+    // Every database read in this request can fall back to R2 (lib/db-fallback.ts).
+    const scope: FallbackScope = { bucket: env.FALLBACK, waitUntil: p => ctx.waitUntil(p), usedFallback: false }
+    return fallbackScope.run(scope, async () => {
+      // HEAD (link checkers, uptime monitors): the GET's answer, without its body.
+      const get = headAsGet(request)
+      if (get) return withoutBody(await serve(get, env, ctx))
+      return serve(request, env, ctx)
+    })
+  },
+
+  /** Daily (wrangler.jsonc › triggers): move queued visits into Neon in one go. */
+  async scheduled(_event: unknown, env: Env, ctx: Ctx): Promise<void> {
+    if (!env.BOT_DB || !env.DATABASE_URL) return
+    shareEnv(env, 'DATABASE_URL')
+    ctx.waitUntil(
+      flushQueue(env.BOT_DB, getSql()).then(
+        n => console.log('[beacon-queue] moved', n, 'rows to Neon'),
+        err => console.error('[beacon-queue] move failed; rows stay queued', err),
+      ),
+    )
   },
 }
 
@@ -119,9 +164,10 @@ async function serve(request: Request, env: Env, ctx: Ctx): Promise<Response> {
   if (insecure) return insecure
   // The visit counter, answered here: it is the most common request, and
   // starting Next for one insert cost most of the free plan's CPU budget.
-  if (url.pathname === '/api/a' && request.method === 'POST' && env.DATABASE_URL) {
+  if (url.pathname === '/api/a' && request.method === 'POST' && (env.BOT_DB || env.DATABASE_URL)) {
     shareEnv(env, 'DATABASE_URL', 'ADMIN_SESSION_SECRET', 'ADMIN_PASSWORD')
-    return ingest(request)
+    const queue = env.BOT_DB
+    return queue ? ingest(request, rows => enqueue(queue, rows)) : ingest(request)
   }
   const res = await handle(request, env, ctx, url)
   // Crawlers, counted in D1 after the answer has gone, never Neon (lib/edge/bot-count.ts).
@@ -173,10 +219,11 @@ async function handle(request: Request, env: Env, ctx: Ctx, url: URL): Promise<R
   }
 
   // Render, then keep the result in this data centre's cache.
+  const scope = fallbackScope.getStore()
   const render = async (): Promise<Response> => {
     const res: Response = await origin(new Request(request), env, ctx, url)
     if (res.status === 200 && !res.headers.has('set-cookie')) {
-      ctx.waitUntil(store(cache, key, res.clone()).catch(() => {}))
+      ctx.waitUntil(store(cache, key, res.clone(), fresh, scope).catch(() => {}))
     }
     return res
   }

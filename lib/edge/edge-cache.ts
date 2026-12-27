@@ -99,3 +99,25 @@ export function cacheKey(req: Request, url: URL, version: string): Request {
   key.searchParams.set('__v', version)
   return new Request(key.toString(), { method: 'GET' })
 }
+
+// A page whose server render failed still answers 200: Next streams the error
+// boundary into the HTML (or the RSC payload) instead of changing the status.
+// Cached, that page outlived the outage by hours (26 December 2026), so the
+// Worker checks for React's error row and its client-render fallback first.
+const ERROR_ROW = /[0-9a-z]+:E\{\\?"digest\\?"/
+const CLIENT_RENDER_FALLBACK = '$RX='
+export function isErrorRender(body: string): boolean {
+  return body.includes(CLIENT_RENDER_FALLBACK) || ERROR_ROW.test(body)
+}
+
+/** Copies built from the database's last good answers stay fresh this long, so the live data returns quickly. */
+export const FALLBACK_FRESH_SECONDS = 5 * 60
+
+/**
+ * The stored-at stamp for a copy. A normal copy is stamped now. One built from
+ * fallback data is backdated so it turns stale after FALLBACK_FRESH_SECONDS,
+ * whatever the route's own window.
+ */
+export function storedAt(now: number, fresh: number, fromFallback: boolean): number {
+  return fromFallback ? now - Math.max(0, fresh - FALLBACK_FRESH_SECONDS) * 1000 : now
+}

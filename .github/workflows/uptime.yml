@@ -1,0 +1,40 @@
+# Is the library up? Every 15 minutes, load the home page the way a visitor
+# does and fail if it is not the library. GitHub emails a failed scheduled run
+# to whoever last changed this file's schedule.
+#
+# It reads the cached page (no cache-busting), so it never wakes Neon itself.
+# Fails when:
+# - the page is not a 200, or is missing the library ("All sites")
+# - the page carries a failed server render (the 26 December 2026 outage)
+# - the page was built from the R2 fallback (x-hl-fallback: Neon is refusing
+#   reads; the site is up, but the database needs attention)
+name: Uptime
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load the home page
+        run: |
+          set -uo pipefail
+          url=https://hitmanslibrary.xyz/
+          ok=0
+          for attempt in 1 2 3; do
+            status=$(curl -sS -L -m 30 -A 'HitmansLibraryUptime/1.0' -D headers.txt -o page.html -w '%{http_code}' "$url" || echo 000)
+            if [ "$status" = 200 ] && grep -q 'All sites' page.html && ! grep -qF '$RX=' page.html && ! grep -qE '[0-9a-z]+:E\{\\?"digest' page.html; then ok=1; break; fi
+            echo "Attempt $attempt: status $status"; sleep 20
+          done
+          if [ "$ok" != 1 ]; then
+            echo "::error::hitmanslibrary.xyz is down or showing an error page (status $status)"
+            exit 1
+          fi
+          if grep -qi '^x-hl-fallback: 1' headers.txt; then
+            echo "::error::The site is up, but built from the R2 fallback: Neon is refusing reads (quota or outage). Check console.neon.tech."
+            exit 1
+          fi
+          echo "Up: $(grep -i '^x-hl-cache' headers.txt | tr -d '\r')"

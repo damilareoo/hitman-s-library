@@ -85,6 +85,17 @@ export function releaseAuthors(release: ChangelogRelease): Author[] {
 // only case where the question is actually being asked.
 const changelog: ChangelogRelease[] = [
   {
+    date: '2026-12-27',
+    title: 'Always Open',
+    items: [
+      { type: 'fixed', author: 'damilare', text: 'The library stays readable when its database is down, from its last saved copy' },
+      { type: 'fixed', author: 'damilare', text: 'A page that failed to load is no longer kept and shown again later' },
+      { type: 'improved', author: 'damilare', text: 'Visits are counted without waking the database, so its free allowance lasts' },
+      { type: 'improved', author: 'damilare', text: 'The database is backed up every night, so it can move in minutes' },
+      { type: 'improved', author: 'damilare', text: 'An automatic check loads the library every fifteen minutes and flags trouble' },
+    ],
+  },
+  {
     date: '2026-12-23',
     title: 'Pro, Shown Not Told',
     items: [
