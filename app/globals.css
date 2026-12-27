@@ -280,9 +280,13 @@ a[href] *,
   }
 }
 
-:focus-visible:not(input):not(textarea):not(select) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* The fallback focus ring, in the base layer so a control's own
+   focus-visible:outline-pro (the amber ring, DESIGN §12) wins over it. */
+@layer base {
+  :focus-visible:not(input):not(textarea):not(select) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -555,4 +559,17 @@ html.lenis body {
 }
 @media (prefers-reduced-motion: reduce) {
   .card-enter { animation: none; }
+}
+
+/* A share bar growing to its value from the left, once, as its card enters. */
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+.bar-grow {
+  transform-origin: left;
+  animation: bar-grow 300ms var(--ease-sig) both;
+  animation-delay: calc(var(--i, 0) * 30ms + 80ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-grow { animation: none; }
 }
