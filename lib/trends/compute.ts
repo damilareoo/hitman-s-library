@@ -15,7 +15,7 @@ export interface Example { slug: string; thumb: string | null }
 export interface Specimen { slug: string; image: string; heading: boolean }
 export interface Share { recent: number; earlier: number }
 /** One site in the colour census: its most vivid colour, or its ground when it has none. */
-export interface Sliver { slug: string; hex: string; vivid: boolean }
+export interface Sliver { slug: string; hex: string; vivid: boolean; family: string | null }
 export interface TrendRow { name: string; recent: number; earlier: number; examples: Example[]; specimen?: Specimen | null }
 export interface Trends {
   recentCount: number
@@ -95,7 +95,7 @@ const share = (n: number, of: number) => (of ? n / of : 0)
 export function censusOf(list: TrendSite[]): Sliver[] {
   const rows = list.filter(x => x.slug).map(x => {
     const a = accentOf(x.colors)
-    return { slug: x.slug!, hex: (a ?? x.colors[0] ?? '#808080').toLowerCase(), vivid: Boolean(a) }
+    return { slug: x.slug!, hex: (a ?? x.colors[0] ?? '#808080').toLowerCase(), vivid: Boolean(a), family: a ? hueFamily(a) : null }
   })
   const key = (r: Sliver) => { const [h, , l] = hsl(r.hex); return r.vivid ? (h + 20) % 360 : 1000 + l }
   return rows.sort((a, b) => key(a) - key(b) || a.slug.localeCompare(b.slug))

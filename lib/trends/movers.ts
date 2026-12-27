@@ -13,23 +13,24 @@ export interface Report { fonts: MoverSet; hues: MoverSet }
 const TOP = 5
 /** A share this small (under half a percent) reads as nothing. */
 const FLOOR = 0.005
-/** A move smaller than one point is noise at this sample size. */
-const MOVE = 0.01
+/** A move smaller than three points is noise at this sample size. */
+const MOVE = 0.03
 
 const shareOf = (n: number, of: number) => (of ? n / of : 0)
 const delta = (r: MoverRow) => r.now - r.before
+const count = (r: MoverRow) => r as MoverRow & { recent: number; earlier: number }
 const withImages = (r: MoverRow): MoverRow => ({ ...r, examples: r.examples.filter(e => e.thumb) })
 
 function split(rows: MoverRow[], skip: Set<string>, canRise: (r: MoverRow) => boolean, keep: (r: MoverRow) => boolean = () => true): MoverSet {
   const live = rows.filter(r => !skip.has(r.name) && (r.now >= FLOOR || r.before >= FLOOR) && keep(r)).map(withImages)
-  const rising = live.filter(r => delta(r) >= MOVE && canRise(r)).sort((a, b) => delta(b) - delta(a)).slice(0, TOP)
-  const falling = live.filter(r => delta(r) <= -MOVE).sort((a, b) => delta(a) - delta(b)).slice(0, TOP)
+  // A move resting on one site is that site, not a trend: the side it grew
+  // on (now when rising, before when falling) needs two sites behind it.
+  const rising = live.filter(r => delta(r) >= MOVE && canRise(r) && count(r).recent >= 2).sort((a, b) => delta(b) - delta(a)).slice(0, TOP)
+  const falling = live.filter(r => delta(r) <= -MOVE && count(r).earlier >= 2).sort((a, b) => delta(a) - delta(b)).slice(0, TOP)
   const shown = new Set([...rising, ...falling].map(r => r.name))
   const rest = live.filter(r => !shown.has(r.name)).sort((a, b) => b.now - a.now || b.before - a.before)
   return { rising, falling, rest }
 }
-
-const count = (r: MoverRow) => r as MoverRow & { recent: number; earlier: number }
 
 export function movers(t: Trends, h: Highlights): Report {
   const fonts: (MoverRow & { recent: number; earlier: number })[] = t.fonts.map(f => ({
@@ -38,7 +39,8 @@ export function movers(t: Trends, h: Highlights): Report {
     examples: f.examples ?? [], specimen: f.specimen ?? null,
   }))
   const hues: MoverRow[] = t.hues.filter(x => x.name !== 'Neutral').map(x => ({
-    name: x.name, now: x.recent, before: x.earlier, examples: x.examples ?? [], hex: x.hex ?? null,
+    name: x.name, now: x.recent, before: x.earlier,
+    recent: Math.round(x.recent * t.recentCount), earlier: Math.round(x.earlier * t.earlierCount), examples: x.examples ?? [], hex: x.hex ?? null,
   }))
   return {
     // One new site is not a trend: a face rises only once two use it (as in the headline).

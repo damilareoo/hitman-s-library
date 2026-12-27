@@ -16,7 +16,7 @@ import { FadeImg } from '@/components/fade-img'
 import { ChangelogMore } from '@/components/changelog-more'
 import { ArrivePct, ArriveReveal } from '@/components/trends-arrive'
 import { useAccount, openSignIn } from '@/lib/account-client'
-import type { Example, Share, Sliver, Specimen } from '@/lib/trends/compute'
+import type { Example, Share, Sliver } from '@/lib/trends/compute'
 import type { Highlights } from '@/lib/trends/highlights'
 import type { MoverRow, MoverSet, Report as Movers } from '@/lib/trends/movers'
 
@@ -36,15 +36,18 @@ function issueNo(firstAt: string | null, now = new Date()) {
   return (now.getUTCFullYear() - f.getUTCFullYear()) * 12 + (now.getUTCMonth() - f.getUTCMonth()) + 1
 }
 
-/** A section of the issue: its label in the left columns, the content across the rest. */
+/** A section of the issue: a small kicker on a hairline, the content across the full width. */
 function Section({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={'py-12 sm:py-16 border-b border-edge grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-6 ' + className}>
-      <h2 className={CARD.label + ' lg:col-span-2 lg:pt-1.5'}>{label}</h2>
-      <div className="lg:col-span-10 min-w-0">{children}</div>
+    <section className={'pt-5 pb-10 sm:pb-12 border-t border-edge ' + className}>
+      <h2 className={CARD.label + ' mb-6'}>{label}</h2>
+      {children}
     </section>
   )
 }
+
+/** Band labels sit in a narrow rail; everything aligned to the band uses the same columns. */
+const RAIL = 'grid grid-cols-1 sm:grid-cols-[96px_minmax(0,1fr)] gap-x-5'
 
 // ─── The colour census ────────────────────────────────────────────────────
 
@@ -56,8 +59,10 @@ type Active = { band: 'recent' | 'earlier'; i: number } | null
  * wide still answer. A mouse click opens the site; on touch the first tap
  * names it and a second tap on the same sliver opens it.
  */
-function CensusBand({ id, label, slivers, tall, active, setActive }: {
+function CensusBand({ id, label, slivers, tall, active, setActive, focus }: {
   id: 'recent' | 'earlier'; label: string; slivers: Sliver[]; tall?: boolean; active: Active; setActive: (a: Active) => void
+  /** The headline family: its slivers stay full strength, the rest step back, until the census is explored. */
+  focus: string | null
 }) {
   const router = useRouter()
   const uid = useId()
@@ -72,12 +77,12 @@ function CensusBand({ id, label, slivers, tall, active, setActive }: {
   const open = (i: number) => router.push(`/site/${slivers[i].slug}`)
   if (!n) return null
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-2 items-end">
-      <p className="lg:col-span-2 flex items-baseline justify-between lg:block text-[12.5px] text-ink-3">
+    <div className={RAIL + ' gap-y-1.5 items-end'}>
+      <p className="flex items-baseline justify-between sm:block text-[12.5px] text-ink-3">
         <span>{label}</span>
-        <span className="lg:block lg:mt-0.5 text-[15px] font-[600] text-ink tabular-nums">{n}</span>
+        <span className="sm:block sm:mt-0.5 text-[15px] font-[600] text-ink tabular-nums">{n}</span>
       </p>
-      <div className="lg:col-span-10 relative">
+      <div className="relative min-w-0">
         <ArriveReveal>
           <div
             ref={ref}
@@ -108,7 +113,8 @@ function CensusBand({ id, label, slivers, tall, active, setActive }: {
           >
             {slivers.map((s, i) => (
               <span key={s.slug} id={`${uid}-${i}`} role="option" aria-selected={mine === i} aria-label={`${domain(s.slug)}, ${s.hex}`}
-                className="flex-1 min-w-0 h-full" style={{ background: s.hex }} />
+                className="flex-1 min-w-0 h-full transition-opacity duration-200 ease-[var(--ease-sig)]"
+                style={{ background: s.hex, opacity: focus && active === null && s.family !== focus ? 0.22 : 1 }} />
             ))}
           </div>
         </ArriveReveal>
@@ -120,23 +126,28 @@ function CensusBand({ id, label, slivers, tall, active, setActive }: {
   )
 }
 
-function Census({ census }: { census: Head['census'] }) {
+function Census({ census, h }: { census: Head['census']; h: Highlights }) {
   const [active, setActive] = useState<Active>(null)
   const s = active ? census[active.band][active.i] : null
+  const up = h.colour?.up ?? null
+  const focus = up?.name ?? null
   return (
     <div>
-      <div className="flex flex-col gap-4">
-        <CensusBand id="recent" label="This month" slivers={census.recent} tall active={active} setActive={setActive} />
-        <CensusBand id="earlier" label="Before" slivers={census.earlier} active={active} setActive={setActive} />
+      <div className="flex flex-col gap-3">
+        <CensusBand id="earlier" label="Before" slivers={census.earlier} active={active} setActive={setActive} focus={focus} />
+        <CensusBand id="recent" label="This month" slivers={census.recent} tall active={active} setActive={setActive} focus={focus} />
       </div>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6">
-        {/* One fixed line, so naming a sliver never moves the page. */}
-        <p className="lg:col-start-3 lg:col-span-10 mt-4 h-5 text-[12.5px] text-ink-3 truncate" aria-live="polite">
+      <div className={RAIL}>
+        {/* A fixed height (two lines on phones), so naming a sliver never moves the page. */}
+        <p className="sm:col-start-2 mt-4 min-h-10 sm:min-h-5 text-[12.5px] leading-5 text-ink-3" aria-live="polite">
           {s
-            ? <><span className="text-ink font-[560]">{domain(s.slug)}</span> · <span className="uppercase">{s.hex}</span>{s.vivid ? '' : ' · no vivid colour'}</>
-            : <>One sliver per site, in its most vivid colour.</>}
+            ? <><span className="text-ink font-[560]">{domain(s.slug)}</span> · <span className="uppercase tabular-nums">{s.hex}</span>{s.vivid ? '' : ' · no vivid colour'}</>
+            : focus
+              ? <>One sliver per site, in its most vivid colour. {focus} at full strength; point at the bands to see every site.</>
+              : <>One sliver per site, in its most vivid colour.</>}
         </p>
       </div>
+      {up && h.colour && <ColourLead h={h} />}
     </div>
   )
 }
@@ -165,82 +176,66 @@ function SiteThumb({ e }: { e: Example }) {
   )
 }
 
-/**
- * The top of a real capture of a site using the typeface, zoomed in on its
- * hero. The library keeps no text positions, so this is the site, not a
- * proven sample of the face; the caption says so. Fixed aspect, lazy, async.
- */
-function Crop({ s, zoom = 1.5, className = '' }: { s: Specimen; zoom?: number; className?: string }) {
-  const [gone, setGone] = useState(false)
-  return (
-    <span className={'relative block overflow-hidden bg-muted ' + className}>
-      {!gone && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={s.image} alt="" loading="lazy" decoding="async" onError={() => setGone(true)}
-          className="absolute top-0 max-w-none h-auto" style={{ width: `${zoom * 100}%`, left: `${(1 - zoom) * 50}%` }} />
-      )}
-    </span>
-  )
-}
-
 /** Now as a thin bar, with a tick where it stood before. One scale per list. */
 function TickBar({ now, before, max, className = '' }: { now: number; before: number; max: number; className?: string }) {
   const w = (x: number) => `${max > 0 ? Math.min(100, (x / max) * 100) : 0}%`
   return (
     <span aria-hidden="true" className={'relative block h-1.5 rounded-full bg-foreground/[0.07] ' + className}>
       <span className="absolute inset-y-0 left-0 rounded-full bg-foreground/75" style={{ width: w(now) }} />
-      <span className="absolute -top-[3px] h-3 w-0.5 -translate-x-1/2 bg-foreground/45" style={{ left: w(before) }} />
+      <span className="absolute -top-1 h-3.5 w-[3px] -translate-x-1/2 rounded-full bg-foreground ring-2 ring-background" style={{ left: w(before) }} />
     </span>
   )
 }
 
 // ─── Sections ─────────────────────────────────────────────────────────────
 
+/** The headline colour, under the census and aligned to its bands: the number is the loudest thing. */
 function ColourLead({ h }: { h: Highlights }) {
   if (!h.colour) return null
   const { up, down } = h.colour
   const sites = up.examples.filter(e => e.thumb).slice(0, 3)
   return (
-    <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-6 items-start">
-      <BigNumber value={up.now} className="lg:col-start-3 lg:col-span-4 text-[88px] sm:text-[128px] lg:text-[148px]" />
-      <div className="lg:col-span-6 min-w-0">
-        <p className="flex items-center gap-2.5 text-[22px] sm:text-[26px] font-[620] tracking-[-0.025em] text-ink">
-          <span aria-hidden="true" className={'size-4 shrink-0 rounded-[4px] ' + SWATCH_EDGE} style={{ background: up.hex ?? undefined }} />
-          {up.name}, up from {pct(up.before)}
-        </p>
-        <p className="mt-1.5 text-[14px] text-ink-3">
-          Of this month’s sites, by their most vivid colour. {down.name} {down.now > 0 ? <>fell to {pct(down.now)} from {pct(down.before)}.</> : <>faded out, from {pct(down.before)}.</>}
-        </p>
-        {sites.length > 0 && <div className="mt-5 grid grid-cols-3 gap-3">{sites.map(e => <SiteThumb key={e.slug} e={e} />)}</div>}
+    <div className={RAIL + ' mt-6'}>
+      <div className="sm:col-start-2 min-w-0 flex flex-col lg:flex-row lg:items-end gap-x-10 gap-y-5">
+        <BigNumber value={up.now} className="shrink-0 text-[88px] sm:text-[120px]" />
+        <div className="min-w-0 flex-1 lg:pb-1.5">
+          <p className="flex items-center gap-2.5 text-[22px] sm:text-[26px] font-[620] tracking-[-0.025em] leading-tight text-ink">
+            <span aria-hidden="true" className={'size-4 shrink-0 rounded-[4px] ' + SWATCH_EDGE} style={{ background: up.hex ?? undefined }} />
+            {up.name}, up from {pct(up.before)}
+          </p>
+          <p className="mt-1 text-[14px] text-ink-3">
+            Of this month’s sites, by their most vivid colour. {down.name} {down.now > 0 ? <>fell to {pct(down.now)} from {pct(down.before)}.</> : <>faded out, from {pct(down.before)}.</>}
+          </p>
+        </div>
+        {sites.length > 0 && <div className="grid grid-cols-3 gap-3 lg:w-[400px] shrink-0">{sites.map(e => <SiteThumb key={e.slug} e={e} />)}</div>}
       </div>
     </div>
   )
 }
 
+/**
+ * The typeface as the headline, set large in the page's own face (the site
+ * never loads Fragment Mono and the like). The library keeps no text
+ * positions, so rather than a crop that may land on nothing, the evidence is
+ * the sites themselves, small.
+ */
 function TypeSpecimen({ h }: { h: Highlights }) {
   const f = h.font
   if (!f) return null
-  const source = f.specimen
-    ? <>From <Link href={`/site/${f.specimen.slug}`} className="text-ink-2 underline underline-offset-2 hover:text-ink">{domain(f.specimen.slug)}</Link>, which {f.specimen.heading ? 'sets its headings in it' : 'uses it'}</>
-    : <>No capture of a site using it yet</>
+  const sites = f.examples.filter(e => e.thumb).slice(0, 3)
+  const src = f.specimen
   return (
     <Section label="Typeface">
-      <div className="grid grid-cols-1 lg:grid-cols-10 gap-x-6 gap-y-6 items-end">
-        <figure className="lg:col-span-7 min-w-0">
-          {f.specimen
-            ? <Crop s={f.specimen} className={'aspect-[16/9] rounded-[5px] ' + SWATCH_EDGE} />
-            : <p className="text-[48px] sm:text-[72px] font-[650] tracking-[-0.04em] leading-none text-ink">{f.name}</p>}
-          <figcaption className="mt-3 pt-3 border-t border-edge flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] text-ink-3">
-            <span className="text-[14px] font-[600] text-ink">{f.name}</span>
-            <span>{source}</span>
-          </figcaption>
-        </figure>
-        <div className="lg:col-span-3">
-          <BigNumber value={f.now} className="text-[88px] sm:text-[112px]" />
-          <p className="mt-3 text-[14px] text-ink-3">
-            of new sites use {f.name}, {f.before > 0 ? <>up from {pct(f.before)}</> : 'new this month'}.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
+        <h3 className="min-w-0 text-[48px] sm:text-[88px] font-[650] tracking-[-0.05em] leading-[0.9] text-ink">{f.name}</h3>
+        <BigNumber value={f.now} className="text-[88px] sm:text-[120px]" />
+      </div>
+      <div className="mt-5 pt-4 border-t border-edge-faint flex flex-col lg:flex-row lg:items-start justify-between gap-x-10 gap-y-5">
+        <p className="text-[14px] text-ink-3 max-w-[56ch]">
+          Of this month’s sites, {pct(f.now)} use {f.name}, {f.before > 0 ? <>up from {pct(f.before)}</> : 'new this month'}.
+          {src && <> First seen here on <Link href={`/site/${src.slug}`} className="text-ink-2 underline underline-offset-2 hover:text-ink">{domain(src.slug)}</Link>, which {src.heading ? 'sets its headings in it' : 'uses it'}.</>}
+        </p>
+        {sites.length > 0 && <div className="grid grid-cols-3 gap-3 lg:w-[400px] shrink-0">{sites.map(e => <SiteThumb key={e.slug} e={e} />)}</div>}
       </div>
     </Section>
   )
@@ -249,29 +244,28 @@ function TypeSpecimen({ h }: { h: Highlights }) {
 function Ledger({ h }: { h: Highlights }) {
   const rows: [string, Share][] = [['Set a serif', h.serif], ['Are dark pages', h.dark]]
   const max = Math.max(...rows.flatMap(([, v]) => [v.recent, v.earlier]))
+  const cols = 'grid grid-cols-[minmax(0,1fr)_56px_56px] sm:grid-cols-[160px_240px_minmax(0,1fr)_64px_64px] items-center gap-x-4'
   return (
     <Section label="At a glance">
-      <table className="w-full text-left border-collapse">
-        <thead>
-          <tr className="text-[12px] text-ink-4">
-            <th className="pb-2 font-[400]"><span className="sr-only">Share of new sites that</span></th>
-            <th className="pb-2 font-[400] max-sm:hidden"><span className="sr-only">Bar</span></th>
-            <th className="pb-2 pl-4 font-[400] text-right whitespace-nowrap">Now</th>
-            <th className="pb-2 pl-4 font-[400] text-right whitespace-nowrap">Before</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([label, v]) => (
-            <tr key={label} className="border-t border-edge-faint">
-              <th scope="row" className="py-4 pr-4 text-[15px] font-[500] text-ink whitespace-nowrap">{label}</th>
-              <td className="py-4 pr-6 w-full max-sm:hidden"><TickBar now={v.recent} before={v.earlier} max={max} /></td>
-              <td className="py-4 pl-4 text-right text-[20px] font-[620] tracking-[-0.02em] text-ink"><ArrivePct value={v.recent} /></td>
-              <td className="py-4 pl-4 text-right text-[15px] text-ink-3 tabular-nums whitespace-nowrap">{pct(v.earlier)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-4 text-[12px] text-ink-4">Shares of the sites added to the library, not the whole web. The tick marks before.</p>
+      <div role="table" aria-label="Shares of new sites, now and before">
+        <div role="row" className={cols + ' pb-2 text-[12px] text-ink-4'}>
+          <span role="columnheader"><span className="sr-only">Share of new sites that</span></span>
+          <span aria-hidden="true" className="max-sm:hidden" />
+          <span aria-hidden="true" className="max-sm:hidden" />
+          <span role="columnheader" className="text-right">Now</span>
+          <span role="columnheader" className="text-right">Before</span>
+        </div>
+        {rows.map(([label, v]) => (
+          <div role="row" key={label} className={cols + ' h-14 border-t border-edge-faint'}>
+            <span role="rowheader" className="text-[15px] font-[500] text-ink whitespace-nowrap">{label}</span>
+            <TickBar now={v.recent} before={v.earlier} max={max} className="max-sm:hidden" />
+            <span aria-hidden="true" className="max-sm:hidden" />
+            <span role="cell" className="text-right text-[20px] font-[620] tracking-[-0.02em] text-ink"><ArrivePct value={v.recent} /></span>
+            <span role="cell" className="text-right text-[15px] text-ink-3 tabular-nums">{pct(v.earlier)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 pt-3 border-t border-edge-faint text-[12px] text-ink-4">Shares of the sites added to the library, not the whole web.<span className="max-sm:hidden"> The bar is now; the tick marks before.</span></p>
     </Section>
   )
 }
@@ -306,24 +300,23 @@ function IndexLine({ m, kind, max }: { m: MoverRow; kind: 'font' | 'hue'; max: n
 function IndexColumn({ title, kind, set, preview }: { title: string; kind: 'font' | 'hue'; set?: MoverSet; preview?: MoverRow[] }) {
   const all = set ? [...set.rising, ...set.falling, ...set.rest] : preview ?? []
   const max = Math.max(0, ...all.flatMap(m => [m.now, m.before]))
-  const group = (label: string, rows: MoverRow[], empty: string) => (
-    <div className="mt-6 first:mt-0">
-      <p className={CARD.label + ' mb-2'}>{label}</p>
-      {rows.length
-        ? <ul className="border-b border-edge-faint">{rows.map(m => <IndexLine key={m.name} m={m} kind={kind} max={max} />)}</ul>
-        : <p className="py-3 border-t border-edge-faint text-[13px] text-ink-4">{empty}</p>}
+  // An empty group is left out rather than explained.
+  const group = (label: string, rows: MoverRow[]) => rows.length > 0 && (
+    <div className="mb-5">
+      <p className={CARD.label + ' mb-1.5'}>{label}</p>
+      <ul className="border-b border-edge-faint">{rows.map(m => <IndexLine key={m.name} m={m} kind={kind} max={max} />)}</ul>
     </div>
   )
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between pb-3 mb-6 border-b border-edge">
+      <div className="flex items-baseline justify-between pb-2.5 mb-4 border-b border-edge">
         <h3 className="text-[15px] font-[620] tracking-[-0.02em] text-ink">{title}</h3>
         <span className="flex gap-3 text-[12px] text-ink-4"><span className="w-11 text-right">Now</span><span className="w-11 text-right">Was</span><span className="w-[calc(12px+0.75rem+3rem)] sm:w-[calc(12px+0.75rem+4rem)]" /></span>
       </div>
       {set ? (
         <>
-          {group('Rising', set.rising, kind === 'font' ? 'No other typeface reached two new sites.' : 'No other colour rose.')}
-          {group('Falling', set.falling, 'Nothing else fell.')}
+          {group('Rising', set.rising)}
+          {group('Falling', set.falling)}
           {set.rest.length > 0 && (
             <ChangelogMore id={`trends-more-${kind}`} count={set.rest.length} lead="line">
               <ul className="border-b border-edge-faint">{set.rest.map(m => <IndexLine key={m.name} m={m} kind={kind} max={max} />)}</ul>
@@ -340,7 +333,7 @@ function IndexColumn({ title, kind, set, preview }: { title: string; kind: 'font
 function ProCard() {
   const { status } = useAccount()
   return (
-    <section className={CARD.shell + ' mt-10 max-w-[480px]'}>
+    <section className={CARD.shell + ' mt-8 max-w-[480px]'}>
       <div className={CARD.head}><span>The full report</span><span className={CARD.proPill}>Pro</span></div>
       <div className={CARD.pad + ' py-4'}>
         <p className={CARD.title}>See the sites behind every trend</p>
@@ -357,19 +350,14 @@ function ProCard() {
 
 function TheIndex({ r }: { r: Report }) {
   return (
-    <section className="pt-12 sm:pt-16">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-6">
-        <h2 className={CARD.label + ' lg:col-span-2 lg:pt-1.5'}>The rest of the issue</h2>
-        <div className="lg:col-span-10 min-w-0">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-12">
-            {r.pro
-              ? <><IndexColumn title="Typefaces" kind="font" set={r.report.fonts} /><IndexColumn title="Colours" kind="hue" set={r.report.hues} /></>
-              : <><IndexColumn title="Typefaces" kind="font" preview={r.preview.fonts} /><IndexColumn title="Colours" kind="hue" preview={r.preview.hues} /></>}
-          </div>
-          {!r.pro && <ProCard />}
-        </div>
+    <Section label="The rest of the issue" className="pb-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+        {r.pro
+          ? <><IndexColumn title="Typefaces" kind="font" set={r.report.fonts} /><IndexColumn title="Colours" kind="hue" set={r.report.hues} /></>
+          : <><IndexColumn title="Typefaces" kind="font" preview={r.preview.fonts} /><IndexColumn title="Colours" kind="hue" preview={r.preview.hues} /></>}
       </div>
-    </section>
+      {!r.pro && <ProCard />}
+    </Section>
   )
 }
 
@@ -391,12 +379,12 @@ export function TrendsReport() {
 
   return (
     <div>
-      <header className="pb-10 sm:pb-14 border-b border-edge">
+      <header className="pb-8 sm:pb-10">
         <p className="text-[12px] font-[600] tracking-[0.12em] uppercase text-ink-4 tabular-nums">
           {no ? `No. ${no} · ` : ''}{month}
         </p>
-        <h1 className="mt-4 text-[64px] sm:text-[96px] font-[650] tracking-[-0.05em] leading-[0.9] text-ink">Trends</h1>
-        <p className="mt-5 max-w-[52ch] text-[16px] leading-[1.5] text-ink-3">
+        <h1 className="mt-3 text-[52px] sm:text-[72px] font-[650] tracking-[-0.05em] leading-[0.9] text-ink">Trends</h1>
+        <p className="mt-3 text-[16px] leading-[1.5] text-ink-3">
           {r
             ? <>What the {r.recentCount} sites added this month do differently from the {r.earlierCount} before them.</>
             : <>What the sites added this month do differently from the ones before them.</>}
@@ -406,20 +394,20 @@ export function TrendsReport() {
       {failed && <p className="py-12 text-meta text-ink-4">Trends are unavailable right now.</p>}
 
       {!r && !failed && (
-        <div className="py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-x-6 gap-y-4" aria-busy="true" aria-label="Loading trends">
-          <div className="lg:col-start-3 lg:col-span-10 h-20 sm:h-28 rounded-[5px] bg-muted animate-pulse" />
-          <div className="lg:col-start-3 lg:col-span-10 h-6 sm:h-8 rounded-[5px] bg-muted animate-pulse" />
+        <div className="pt-5 border-t border-edge" aria-busy="true" aria-label="Loading trends">
+          <div className="h-3 w-14 mb-6 rounded bg-muted animate-pulse" />
+          <div className={RAIL + ' gap-y-3'}>
+            <div className="sm:col-start-2 h-6 sm:h-8 rounded-[5px] bg-muted animate-pulse" />
+            <div className="sm:col-start-2 h-20 sm:h-28 rounded-[5px] bg-muted animate-pulse" />
+          </div>
         </div>
       )}
 
       {r && (
         <>
-          {/* The census runs the full grid: its own labels take the left columns. */}
-          <section className="py-12 sm:py-16 border-b border-edge">
-            <h2 className={CARD.label + ' mb-6'}>Colour</h2>
-            <Census census={r.census} />
-            <ColourLead h={r.highlights} />
-          </section>
+          <Section label="Colour">
+            <Census census={r.census} h={r.highlights} />
+          </Section>
           <TypeSpecimen h={r.highlights} />
           <Ledger h={r.highlights} />
           <TheIndex r={r} />

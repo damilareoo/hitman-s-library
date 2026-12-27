@@ -73,6 +73,7 @@ describe('census', () => {
     const s = (slug: string, colors: string[]) => ({ slug, addedAt: at, fonts: [], colors, kind: 'Studio' })
     const out = censusOf([s('blue.com', ['#ffffff', '#2b6cff']), s('grey.com', ['#f4f4f4', '#888888']), s('red.com', ['#111111', '#e52929']), s('pink.com', ['#ffffff', '#e0409a']), s('green.com', ['#ffffff', '#3f9d5a'])])
     expect(out.map(x => x.slug)).toEqual(['red.com', 'green.com', 'blue.com', 'pink.com', 'grey.com'])
-    expect(out.at(-1)).toEqual({ slug: 'grey.com', hex: '#f4f4f4', vivid: false })
+    expect(out.at(-1)).toEqual({ slug: 'grey.com', hex: '#f4f4f4', vivid: false, family: null })
+    expect(out[0].family).toBe('Red')
   })
 })

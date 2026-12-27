@@ -19,7 +19,7 @@ export default function TrendsPage() {
         </div>
       </nav>
       <SiteLinks />
-      <main className="max-w-[1120px] mx-auto px-6 sm:px-8 pt-14 pb-32">
+      <main className="max-w-[1120px] mx-auto px-6 sm:px-8 pt-8 sm:pt-10 pb-32">
         <TrendsReport />
       </main>
     </div>

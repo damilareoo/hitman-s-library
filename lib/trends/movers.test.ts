@@ -44,3 +44,23 @@ test('colours: headline pair is not repeated', () => {
   expect(r.rising.map(x => x.name)).toEqual(['Green'])
   expect([...r.rising, ...r.falling, ...r.rest].map(x => x.name)).toEqual(['Green'])
 })
+
+test('small moves and one-site moves are dropped, not listed', () => {
+  const fonts = [
+    { name: 'Head', recent: 14, earlier: 1, examples: ex() },
+    { name: 'Slight', recent: 2, earlier: 8, examples: ex() },   // 10% vs 8%: under three points
+    { name: 'Faded', recent: 0, earlier: 2, examples: ex() },    // 0% vs 2%: under three points
+    { name: 'Gone', recent: 0, earlier: 9, examples: ex() },     // 9 points, nine sites
+  ]
+  const t = base({ fonts })
+  const r = movers(t, highlights(t)).fonts
+  expect(r.rising).toEqual([])
+  expect(r.falling.map(x => x.name)).toEqual(['Gone'])
+  const hues = [
+    { name: 'Red', recent: 0.5, earlier: 0.1, hex: '#d00', examples: [] },
+    { name: 'Blue', recent: 0.0, earlier: 0.3, hex: '#00d', examples: [] },
+    { name: 'Teal', recent: 0.05, earlier: 0.0, hex: '#0dd', examples: [] }, // one new site
+  ]
+  const h = movers(base({ hues }), highlights(base({ hues }))).hues
+  expect(h.rising).toEqual([])
+})
