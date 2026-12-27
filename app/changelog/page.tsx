@@ -5,6 +5,7 @@ import changelog, { AUTHORS, groupByMonth, releaseAuthors, type Author, type Cha
 import { Brand } from '@/components/brand'
 import { SiteLinks } from '@/components/site-links'
 import { ChangelogRail } from '@/components/changelog-rail'
+import { ChangelogMore } from '@/components/changelog-more'
 import { ChangelogSiteHistory } from '@/components/changelog-site-history'
 import { DRIFT_ENABLED } from '@/lib/drift'
 
@@ -82,6 +83,77 @@ function Avatar({ author }: { author: Author }) {
       height={20}
       className="w-5 h-5 rounded-full object-cover ring-[2.5px] ring-background border border-edge-strong"
     />
+  )
+}
+
+/** Lines a release shows before the rest fold away, counted across groups. */
+const VISIBLE_ITEMS = 4
+
+/** Groups read New, Improved, Fixed, then Open. */
+const TYPE_ORDER: ChangeItem['type'][] = ['new', 'improved', 'fixed', 'open']
+
+interface ItemGroup {
+  type: ChangeItem['type']
+  items: ChangeItem[]
+  /** False for the folded tail of a group the fold splits: its heading is above. */
+  heading: boolean
+}
+
+/**
+ * A release's lines sorted into one group per type, in authored order within
+ * each, then cut at the fold. A group wholly past the fold takes its heading
+ * with it; a group the fold splits keeps its heading above its visible lines
+ * and its folded tail continues without one.
+ */
+function foldGroups(items: ChangeItem[], visible: number) {
+  const shown: ItemGroup[] = []
+  const hidden: ItemGroup[] = []
+  let count = 0
+  for (const type of TYPE_ORDER) {
+    const ofType = items.filter(item => item.type === type)
+    if (ofType.length === 0) continue
+    const room = Math.max(visible - count, 0)
+    if (room > 0) shown.push({ type, items: ofType.slice(0, room), heading: true })
+    if (ofType.length > room) {
+      hidden.push({ type, items: ofType.slice(room), heading: room === 0 })
+    }
+    count += ofType.length
+  }
+  return { shown, hidden, hiddenCount: Math.max(count - visible, 0) }
+}
+
+/**
+ * One type's lines under one quiet heading. The heading says the type once;
+ * each line keeps its coloured dot, so the type still reads at line level.
+ */
+function ChangeGroup({ group, attribute }: { group: ItemGroup; attribute: boolean }) {
+  return (
+    <div>
+      {group.heading && (
+        <h3 className={`text-micro font-normal mb-2.5 max-sm:text-[11px] ${TYPE_TEXT[group.type]}`}>
+          {TYPE_LABEL[group.type]}
+        </h3>
+      )}
+      <ul className="space-y-2">
+        {group.items.map((item, j) => (
+          <li key={j} className="flex items-start gap-[9px]">
+            {/* Centred on the first line: 16/1.55 on desktop, 15/1.5 on phones. */}
+            <span
+              aria-hidden="true"
+              className={`shrink-0 mt-[9.5px] max-sm:mt-[8.25px] w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`}
+            />
+            {attribute && item.author && (
+              <span className="flex shrink-0 mt-[3.5px] max-sm:mt-[2.25px]">
+                <Monogram author={item.author} />
+              </span>
+            )}
+            <p className="flex-1 min-w-0 text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
+              {item.text}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -216,35 +288,37 @@ export default async function ChangelogPage(
                   </p>
                 )}
 
-                {/* Change items */}
-                <div className="mt-4 space-y-3">
-                  {release.items.map((item, j) => (
-                    // On a phone the type sits above the sentence instead of
-                    // holding a column of its own: at 393px a trailing label
-                    // leaves the text 200px wide and the rows read as rubble.
-                    <div
-                      key={j}
-                      className="flex items-start gap-3 max-sm:grid max-sm:grid-cols-[6px_auto_minmax(0,1fr)] max-sm:gap-x-[9px] max-sm:gap-y-0.5"
-                    >
-                      <div className="shrink-0 mt-[6px] max-sm:col-start-1 max-sm:row-start-1">
-                        <div className={`w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`} />
+                {/* Change items, one group per type. A long release shows
+                    its first few lines; the rest fold behind one button.
+                    The newest release opens. */}
+                {(() => {
+                  const { shown, hidden, hiddenCount } = foldGroups(release.items, VISIBLE_ITEMS)
+                  return (
+                    <div className="mt-5">
+                      <div className="space-y-5">
+                        {shown.map(group => (
+                          <ChangeGroup key={group.type} group={group} attribute={attributeItems} />
+                        ))}
                       </div>
-                      {attributeItems && item.author && (
-                        <div className="shrink-0 -ml-1 -mt-[3px] max-sm:col-start-2 max-sm:row-start-1 max-sm:ml-0 max-sm:mt-0">
-                          <Monogram author={item.author} />
-                        </div>
+                      {hiddenCount > 0 && (
+                        <ChangelogMore
+                          id={`rel-${i}-more`}
+                          count={hiddenCount}
+                          defaultOpen={i === 0}
+                          // A split group's tail sits as close as its own lines;
+                          // a new group keeps the gap between groups.
+                          lead={hidden[0].heading ? 'group' : 'line'}
+                        >
+                          <div className="space-y-5">
+                            {hidden.map(group => (
+                              <ChangeGroup key={group.type} group={group} attribute={attributeItems} />
+                            ))}
+                          </div>
+                        </ChangelogMore>
                       )}
-                      <span className={`shrink-0 text-micro pt-[3px] max-sm:col-start-3 max-sm:row-start-1 max-sm:pt-0 max-sm:text-[11px] max-sm:leading-none sm:order-last ${TYPE_TEXT[item.type]}`}>
-                        {TYPE_LABEL[item.type]}
-                      </span>
-                      <div className="flex-1 min-w-0 max-sm:col-start-3 max-sm:row-start-2">
-                        <p className="text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
-                          {item.text}
-                        </p>
-                      </div>
                     </div>
-                  ))}
-                </div>
+                  )
+                })()}
               </div>
             </div>
             )
