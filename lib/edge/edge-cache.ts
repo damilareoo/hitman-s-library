@@ -80,7 +80,7 @@ export function cacheKind(req: Request, url: URL): 'page' | 'api' | null {
   if (path.startsWith('/_next/') || path.startsWith('/cdn-cgi/')) return null
   // A site's History is answered per person (Pro), so it never caches.
   if (/^\/api\/design\/[^/]+\/history$/.test(path)) return null
-  if (path.startsWith('/api/')) return path.startsWith('/api/design/') || path === '/api/changelog' ? 'api' : null
+  if (path.startsWith('/api/')) return path.startsWith('/api/design/') || path === '/api/changelog' || path === '/api/pro/seats' ? 'api' : null
   return 'page'
 }
 

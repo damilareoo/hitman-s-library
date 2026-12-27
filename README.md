@@ -447,6 +447,31 @@ Touch targets are expanded with pseudo-element overlays rather than padding, so 
 
 ---
 
+## Payments (Pro)
+
+Pro is sold through Bachs (bachs.io), at one price everywhere in US dollars (`data/price-groups.ts`):
+
+| Plan | Price | Bachs product | Secret |
+|---|---|---|---|
+| Monthly | $3 a month | recurring, monthly | `BACHS_PRO_MONTHLY` |
+| Yearly (shown first) | $29 a year, saves 19% | recurring, yearly | `BACHS_PRO_YEARLY` |
+| Founding lifetime | $59 once | one-time (no billing cycle) | `BACHS_PRO_LIFETIME` |
+
+- **Checkout** (`POST /api/checkout`, `lib/bachs/checkout.ts`): the server makes the Bachs session for the signed-in member, with `metadata.user_id`, `plan` and `product_id`, and the browser opens it in Bachs' overlay. Monthly and yearly are refused for anyone already Pro or with a subscription still billing (they manage it in the portal). Lifetime is refused once 100 members hold it (`sold-out`) and for a member who already does (`already-lifetime`); a subscriber may buy it, and the Pro card then tells them to cancel the subscription.
+- **Lifetime cap:** the first 100 members, counted from unrefunded rows in `lifetime_grants` (migration 036). The /pro page reads the seats left with its render; the Pro offer reads `GET /api/pro/seats` (edge-cached for 30 minutes). When none are left, Lifetime leaves the plan control. Two people paying for the last seat at the same moment can both be granted: a paid checkout is never left unfulfilled.
+- **Webhook** (`/api/bachs/webhook`, `lib/bachs/webhook.ts`): every request is HMAC-verified. `customer.subscription.*` write `subscriptions`. A lifetime payment arrives as `checkout.completed` and `collection.succeeded`, in either order; the first grants and sends the welcome email, the second only fills in the charge id. Only a paid lifetime product with our user id grants. Event ids are recorded in `paddle_events`, and the checkout id is unique, so retries never grant twice. `refund.paid` (it carries only the charge id) ends the grant and frees the seat (`lib/pro/lifetime.ts`).
+- **Who is Pro:** the `pro_users` view: an active subscription (plus a day's grace), a comp grant, or an unrefunded lifetime grant.
+- **Setup** (`scripts/bachs-setup.mjs`, reads `BACHS_API_KEY` from `.env.local`; the key picks sandbox or live):
+  ```bash
+  node scripts/bachs-setup.mjs --dry-run      # reads only: what it would create, add or archive
+  node scripts/bachs-setup.mjs                # find-or-create the three products, add the webhook events, store the secrets
+  node scripts/bachs-setup.mjs --archive-old  # same, then archive the older Pro products ($5 / $48)
+  ```
+  Archiving stops new purchases of an old price; existing subscribers keep theirs. The webhook needs `checkout.completed`, `collection.succeeded` and `refund.paid` added to the subscription events (the script does it).
+- **Order to go live:** apply `node scripts/apply-sql.mjs scripts/036-lifetime.sql`; run the setup script (storing secrets restarts the live Worker, so for a few minutes the old page may show $5 while charging $3, never the reverse); deploy; then run it again with `--archive-old`.
+
+---
+
 ## Feed
 
 `/feed.xml` (`app/feed.xml/route.ts`, data in `lib/read/feed.ts`) is RSS of the 30

@@ -415,7 +415,7 @@ Pro uses the same card as everything else; the mark is what sets it apart.
 
 | Part | Spec |
 | --- | --- |
-| Pro card (`pro-card.tsx`) | `CARD.shell`, 380 max, Sheet shadow. Head "Membership" / "Cancel any time" (an Active pill for members). `<ProMark />` in the visual slot. 20/630 promise, plain feature lines (13.5, ink-2, no icons), 26/640 price, Monthly/Yearly `BTN.chip` radiogroup, foot with refund + Terms left and `BTN.primary` right |
+| Pro card (`pro-card.tsx`) | `CARD.shell`, 380 max, Sheet shadow. Head "Membership" (an Active pill for members, Lifetime for lifetime). `<ProMark />` in the visual slot. 20/630 promise, plain feature lines (13.5, ink-2, no icons), then the plan: a three-way segmented radiogroup (Monthly / Yearly / Lifetime, Yearly selected first; `plan-picker.tsx`) over a 26/640 price with one 12px ink-3 note on the right ("Save 19%", or "N of 100 left" for lifetime). Lifetime leaves the control once sold out. Foot: "Cancel any time" (or "One payment" for lifetime) + Terms left, `BTN.primary` right. The Pro offer (`pro-offer.tsx`) uses the same picker with a 22px price |
 | Pro mark (`pro-mark.tsx`) | A word in 3px squares on a 4px pitch, each a real library colour. Gathers, sorts in one sweep, rests. Hover lens, drag a square to copy it, replay on hover. `word` prop: "Pro" (default) or "404" |
 | Pro word (`pro-word.tsx`) | The header's Pro: the word in BDO Grotesk 760, washed with library colours once (900ms), then still |
 | AI tools card (`ai-tools-card.tsx`) | Tool chips, the snippet in a tinted 10px well with a copy `BTN.icon`, key rows on `edge-faint` hairlines, "New key" primary |

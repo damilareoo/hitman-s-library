@@ -6,6 +6,8 @@ import { SiteLinks } from '@/components/site-links'
 import { ProCard } from '@/components/pro-card'
 import { ProExtras } from '@/components/pro-extras'
 import { loadProSample } from '@/lib/read/pro-sample'
+import { lifetimeSeatsLeft } from '@/lib/pro/lifetime'
+import { getSql } from '@/lib/db'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/pro' },
@@ -17,7 +19,11 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic'
 
 export default async function ProPage() {
-  const sample = await loadProSample().catch(() => ({ trends: [] as string[], demo: [], redesign: null }))
+  const [sample, seatsLeft] = await Promise.all([
+    loadProSample().catch(() => ({ trends: [] as string[], demo: [], redesign: null })),
+    // Founding lifetime seats, refreshed with the page; unknown (null) if the read fails.
+    lifetimeSeatsLeft(getSql()).catch(() => null),
+  ])
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="sticky top-0 z-50 border-b border-edge bg-background/90 backdrop-blur-md">
@@ -31,7 +37,7 @@ export default async function ProPage() {
       </nav>
       <SiteLinks />
       <main id="top" className="px-4 pt-8 sm:pt-12 pb-32 flex flex-col items-center gap-8">
-        <ProCard />
+        <ProCard seatsLeft={seatsLeft} />
         <ProExtras sample={sample} />
       </main>
     </div>

@@ -84,6 +84,10 @@ describe('cacheKind: per-person Pro reads', () => {
   test('watch, keys, mcp and trends never cache', () => {
     for (const p of ['/api/watch', '/api/keys', '/api/mcp', '/api/trends']) expect(k(p)).toBeNull()
   })
+  test('lifetime seats left is anonymous, so it caches; checkout and billing never do', () => {
+    expect(k('/api/pro/seats')).toBe('api')
+    for (const p of ['/api/checkout', '/api/billing/portal', '/api/bachs/webhook', '/api/pro/other']) expect(k(p)).toBeNull()
+  })
 })
 
 import { freshSeconds, KEEP_SECONDS } from './edge-cache'

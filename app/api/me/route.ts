@@ -8,6 +8,7 @@ import { triesFor } from '@/lib/pro/tries'
 import { currentUser, NO_STORE, problem, renewedCookies } from '@/lib/auth/request'
 import { handleDeleteAccount } from '@/lib/account/delete-account'
 import { hasLiveSubscription } from '@/lib/pro/live-subscription'
+import { hasLifetime } from '@/lib/pro/lifetime'
 
 function json(body: unknown, cookies: string[] = []): Response {
   const headers = new Headers({ 'content-type': 'application/json', ...NO_STORE })
@@ -25,13 +26,17 @@ export async function GET(req: Request) {
       getEntitlement(me.user.id),
     ])
     // Sites this member watches for redesigns (Pro).
-    const [watchRows, tries] = await Promise.all([
+    const [watchRows, tries, lifetime, billing] = await Promise.all([
       getSql()`SELECT source_id FROM watches WHERE user_id = ${me.user.id}`,
       // What each free try was spent on, so the controls can say so.
       ent.pro ? Promise.resolve({}) : triesFor(getSql(), me.user.id),
+      // How a member holds Pro, so the card offers the right way to manage it.
+      // Read only for members; a failure here never fails the whole answer.
+      ent.pro ? hasLifetime(getSql(), me.user.id).catch(() => false) : Promise.resolve(false),
+      ent.pro ? hasLiveSubscription(me.user.id).catch(() => false) : Promise.resolve(false),
     ])
     const { email, name, avatar_url, member_no, created_at, google } = me.user
-    return json({ user: { email, name, avatar: avatar_url, memberNo: member_no, since: created_at, google }, data: rows[0] ?? null, pro: ent.pro, watching: watchRows.map(r => Number(r.source_id)), tries }, renewedCookies(req, me))
+    return json({ user: { email, name, avatar: avatar_url, memberNo: member_no, since: created_at, google }, data: rows[0] ?? null, pro: ent.pro, lifetime, billing, watching: watchRows.map(r => Number(r.source_id)), tries }, renewedCookies(req, me))
   } catch (err) {
     console.error('[GET /api/me]', err)
     return problem(500, 'unavailable')
