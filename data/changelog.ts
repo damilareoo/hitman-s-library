@@ -88,8 +88,8 @@ const changelog: ChangelogRelease[] = [
     date: '2026-12-27',
     title: 'Tidier Changelog',
     items: [
-      { type: 'improved', author: 'damilare', text: 'Long releases show their first three changes, with the rest one tap away' },
-      { type: 'improved', author: 'damilare', text: 'Each change’s type now sits above its line, on desktop as on phones' },
+      { type: 'improved', author: 'damilare', text: 'Each release groups its changes under New, Improved and Fixed' },
+      { type: 'improved', author: 'damilare', text: 'Long releases show their first four changes, with a clear Show more below' },
     ],
   },
   {

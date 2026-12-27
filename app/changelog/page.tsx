@@ -86,33 +86,73 @@ function Avatar({ author }: { author: Author }) {
   )
 }
 
-/** Lines a release shows before the rest fold away. */
-const VISIBLE_ITEMS = 3
+/** Lines a release shows before the rest fold away, counted across groups. */
+const VISIBLE_ITEMS = 4
+
+/** Groups read New, Improved, Fixed, then Open. */
+const TYPE_ORDER: ChangeItem['type'][] = ['new', 'improved', 'fixed', 'open']
+
+interface ItemGroup {
+  type: ChangeItem['type']
+  items: ChangeItem[]
+  /** False for the folded tail of a group the fold splits: its heading is above. */
+  heading: boolean
+}
 
 /**
- * One change. The type leads, above the sentence, at every width: it used to
- * hold a column of its own at the far right on desktop, away from the line it
- * labels, and at 393px a trailing label left the text 200px wide.
+ * A release's lines sorted into one group per type, in authored order within
+ * each, then cut at the fold. A group wholly past the fold takes its heading
+ * with it; a group the fold splits keeps its heading above its visible lines
+ * and its folded tail continues without one.
  */
-function ChangeLine({ item, attribute }: { item: ChangeItem; attribute: boolean }) {
+function foldGroups(items: ChangeItem[], visible: number) {
+  const shown: ItemGroup[] = []
+  const hidden: ItemGroup[] = []
+  let count = 0
+  for (const type of TYPE_ORDER) {
+    const ofType = items.filter(item => item.type === type)
+    if (ofType.length === 0) continue
+    const room = Math.max(visible - count, 0)
+    if (room > 0) shown.push({ type, items: ofType.slice(0, room), heading: true })
+    if (ofType.length > room) {
+      hidden.push({ type, items: ofType.slice(room), heading: room === 0 })
+    }
+    count += ofType.length
+  }
+  return { shown, hidden, hiddenCount: Math.max(count - visible, 0) }
+}
+
+/**
+ * One type's lines under one quiet heading. The heading says the type once;
+ * each line keeps its coloured dot, so the type still reads at line level.
+ */
+function ChangeGroup({ group, attribute }: { group: ItemGroup; attribute: boolean }) {
   return (
-    <div className="grid grid-cols-[6px_auto_minmax(0,1fr)] gap-x-[9px] gap-y-0.5 items-start">
-      <div className="col-start-1 row-start-1 self-center">
-        <div className={`w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`} />
-      </div>
-      {attribute && item.author && (
-        <div className="col-start-2 row-start-1">
-          <Monogram author={item.author} />
-        </div>
+    <div>
+      {group.heading && (
+        <h3 className={`text-micro font-normal mb-2.5 max-sm:text-[11px] ${TYPE_TEXT[group.type]}`}>
+          {TYPE_LABEL[group.type]}
+        </h3>
       )}
-      <span className={`col-start-3 row-start-1 self-center text-micro max-sm:text-[11px] max-sm:leading-none ${TYPE_TEXT[item.type]}`}>
-        {TYPE_LABEL[item.type]}
-      </span>
-      <div className="col-start-3 row-start-2 min-w-0">
-        <p className="text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
-          {item.text}
-        </p>
-      </div>
+      <ul className="space-y-2">
+        {group.items.map((item, j) => (
+          <li key={j} className="flex items-start gap-[9px]">
+            {/* Centred on the first line: 16/1.55 on desktop, 15/1.5 on phones. */}
+            <span
+              aria-hidden="true"
+              className={`shrink-0 mt-[9.5px] max-sm:mt-[8.25px] w-1.5 h-1.5 rounded-full ${DOT_COLOR[item.type]}`}
+            />
+            {attribute && item.author && (
+              <span className="flex shrink-0 mt-[3.5px] max-sm:mt-[2.25px]">
+                <Monogram author={item.author} />
+              </span>
+            )}
+            <p className="flex-1 min-w-0 text-reading text-ink-2 max-sm:text-[15px] max-sm:leading-[1.5] [overflow-wrap:anywhere]">
+              {item.text}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -248,20 +288,32 @@ export default async function ChangelogPage(
                   </p>
                 )}
 
-                {/* Change items. A long release shows its first three;
-                    the rest fold behind one button. The newest opens. */}
+                {/* Change items, one group per type. A long release shows
+                    its first few lines; the rest fold behind one button.
+                    The newest release opens. */}
                 {(() => {
-                  const shown = release.items.slice(0, VISIBLE_ITEMS)
-                  const rest = release.items.slice(VISIBLE_ITEMS)
-                  const line = (item: ChangeItem, j: number) => (
-                    <ChangeLine key={j} item={item} attribute={attributeItems} />
-                  )
+                  const { shown, hidden, hiddenCount } = foldGroups(release.items, VISIBLE_ITEMS)
                   return (
-                    <div className="mt-4">
-                      <div className="space-y-3">{shown.map(line)}</div>
-                      {rest.length > 0 && (
-                        <ChangelogMore id={`rel-${i}-more`} count={rest.length} defaultOpen={i === 0}>
-                          {rest.map((item, j) => line(item, j + VISIBLE_ITEMS))}
+                    <div className="mt-5">
+                      <div className="space-y-5">
+                        {shown.map(group => (
+                          <ChangeGroup key={group.type} group={group} attribute={attributeItems} />
+                        ))}
+                      </div>
+                      {hiddenCount > 0 && (
+                        <ChangelogMore
+                          id={`rel-${i}-more`}
+                          count={hiddenCount}
+                          defaultOpen={i === 0}
+                          // A split group's tail sits as close as its own lines;
+                          // a new group keeps the gap between groups.
+                          lead={hidden[0].heading ? 'group' : 'line'}
+                        >
+                          <div className="space-y-5">
+                            {hidden.map(group => (
+                              <ChangeGroup key={group.type} group={group} attribute={attributeItems} />
+                            ))}
+                          </div>
                         </ChangelogMore>
                       )}
                     </div>
