@@ -65,11 +65,18 @@ export function Nudges() {
       requestNudge(kind)
       return true
     }
+    // Coalesced to one check a frame: tryNudge reads storage, and a fling
+    // fires dozens of scroll events a second.
+    let frame = 0
+    let pending: Element | null = null
     const onScroll = (e: Event) => {
-      const el = e.target instanceof Element ? e.target : document.scrollingElement
-      if (!el) return
-      depth.current = Math.max(depth.current, el.scrollTop / innerHeight)
-      tryNudge()
+      pending = e.target instanceof Element ? e.target : document.scrollingElement
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0
+        if (!pending) return
+        depth.current = Math.max(depth.current, pending.scrollTop / innerHeight)
+        tryNudge()
+      })
     }
     // A site was opened: its panel is open now, so wait for it to close
     // before showing anything.
@@ -86,6 +93,7 @@ export function Nudges() {
     window.addEventListener(OPENED_EVENT, onOpened)
     return () => {
       clearInterval(watch)
+      cancelAnimationFrame(frame)
       document.removeEventListener('scroll', onScroll, { capture: true })
       window.removeEventListener(OPENED_EVENT, onOpened)
     }

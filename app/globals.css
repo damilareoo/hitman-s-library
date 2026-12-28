@@ -234,18 +234,26 @@ body {
   }
 }
 
-/* Only transition color-related properties to avoid layout jank */
-button, a, [role="button"] {
-  transition:
-    color var(--dur-2) var(--ease-hover),
-    background-color var(--dur-2) var(--ease-hover),
-    border-color var(--dur-2) var(--ease-hover),
-    opacity var(--dur-2) var(--ease-hover),
-    transform var(--dur-press) var(--ease-hover);
+/* ============================================================================
+   INTERACTION — one place for how every control answers.
+
+   Unlayered on purpose: it outranks Tailwind's layered utilities, so a
+   component's own `transition-colors` cannot quietly drop the press or the
+   hover lift (it used to, and the scale then snapped instead of eased).
+   Components state *what* changes (hover:bg-…, active:…); timing lives here.
+   `scale` and `translate` are listed beside `transform` because Tailwind v4's
+   scale-* and translate-* utilities write those individual properties.
+   ============================================================================ */
+button, a, summary, [role="button"], [role="tab"], [role="radio"], [role="menuitem"] {
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, opacity, box-shadow, transform, scale, translate;
+  transition-duration: var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-1), var(--dur-2), var(--dur-2), var(--dur-2), var(--dur-press), var(--dur-press), var(--dur-2);
+  transition-timing-function: var(--ease-hover);
+  -webkit-tap-highlight-color: transparent;
 }
 
 button:not(:disabled),
 a[href],
+summary,
 [role="button"]:not([aria-disabled="true"]),
 button:not(:disabled) *,
 a[href] *,
@@ -255,6 +263,9 @@ a[href] *,
 
 /* Press feedback. Every pressable surface confirms it heard the press —
    without this the interface reads as unresponsive no matter how fast it is.
+   One scale for the whole site (--press-scale); components never add their
+   own active:scale, which compounded with this one. The press goes in fast
+   and comes back at the same speed, so a quick click still reads.
    Scoped to fine pointers: on touch, the browser's own tap delay makes the
    scale read as lag rather than acknowledgement. */
 @media (hover: hover) and (pointer: fine) {
@@ -268,6 +279,7 @@ a[href] *,
      different element and the click retargeted to the article, so anywhere on a
      card except the title was dead. */
   button:not(:disabled):not([data-no-press]):active,
+  summary:not([data-no-press]):active,
   [role="button"]:not([aria-disabled="true"]):not([data-no-press]):active,
   a:not([data-no-press]):active {
     transform: scale(var(--press-scale));
@@ -275,16 +287,19 @@ a[href] *,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:active, [role="button"]:active, a:active {
+  button:active, summary:active, [role="button"]:active, a:active {
     transform: none;
   }
 }
 
-/* The fallback focus ring, in the base layer so a control's own
-   focus-visible:outline-pro (the amber ring, DESIGN §12) wins over it. */
+/* Keyboard focus is amber, everywhere: amber means Pro or focus. Inputs show
+   focus through their border instead. The ring only appears for keyboard
+   focus, never on click. In the base layer so a component can move the ring
+   inside a clipped edge (focus-visible:-outline-offset-2) or hand it to a
+   parent that draws it (the gallery card). */
 @layer base {
   :focus-visible:not(input):not(textarea):not(select) {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--pro);
     outline-offset: 2px;
   }
 }
@@ -519,32 +534,27 @@ dialog::backdrop {
 }
 
 /* ============================================================================
-   SMOOTH SCROLL
+   SCROLL — native, on the compositor, never driven from script.
+
+   The window scrolls itself: momentum, rubber-banding and wheel smoothing are
+   the platform's, and they keep running while the main thread is busy
+   rendering a new page of cards. (A script-driven smooth scroll used to stop
+   dead for the length of any long task.)
    ============================================================================ */
-
-/* Lenis drives the window transform itself. These are the classes it toggles;
-   without them the browser's own smooth scrolling and Lenis fight each frame. */
-html.lenis,
-html.lenis body {
-  height: auto;
+html {
+  /* In-page jumps (the skip link, changelog months, /system sections) glide;
+     Next turns this off for route changes via data-scroll-behavior. Anchors
+     land below whichever sticky bar the page has. */
+  scroll-padding-top: 64px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
 }
 
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
-}
-
-.lenis.lenis-smooth [data-lenis-prevent] {
+/* Nested scrollers (the panel's tabs, the preview, the browse list) keep their
+   wheel: reaching their end stops there instead of scrolling the page behind. */
+.scroll-contained {
   overscroll-behavior: contain;
-}
-
-.lenis.lenis-stopped {
-  overflow: hidden;
-}
-
-/* A capture frame under the cursor swallows wheel events mid-scroll, which
-   reads as the page snagging. */
-.lenis.lenis-scrolling iframe {
-  pointer-events: none;
 }
 
 /* The grid's first-paint entrance. It runs in CSS from the server HTML, so the
@@ -561,3 +571,123 @@ html.lenis body {
   .card-enter { animation: none; }
 }
 
+/* ============================================================================
+   COPY — the in-place answer (components/copy-mark.tsx)
+   ============================================================================ */
+.copy-mark-idle {
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .copy-mark-idle { opacity: 0.7; }
+}
+.group:focus-visible .copy-mark-idle,
+.group:has(:focus-visible) .copy-mark-idle { opacity: 0.7; }
+/* Out quickly, so a second copy never waits on the first. */
+.copy-mark-done {
+  opacity: 0;
+  transform: translateY(3px);
+  filter: blur(2px);
+  transition: opacity var(--dur-1) var(--ease-hover), transform var(--dur-1) var(--ease-hover), filter var(--dur-1) var(--ease-hover);
+}
+[data-copied] > .copy-mark-idle { opacity: 0 !important; transition-duration: 0ms; }
+[data-copied] > .copy-mark-done {
+  opacity: 0.95;
+  transform: none;
+  filter: none;
+  transition: opacity var(--dur-2) var(--ease-sig), transform var(--dur-2) var(--ease-sig), filter var(--dur-2) var(--ease-sig);
+}
+
+/* ============================================================================
+   CARD PEEK — hovering a gallery card brings its palette forward
+   ============================================================================ */
+/* Fine pointers only, transforms only: nothing reflows, nothing changes on
+   touch. The swatches fan out from the first by a few pixels each and rise a
+   touch; the screenshot settles in by the same small amount it always did.
+   Each swatch carries its index (--k) so the fan staggers 18ms per dot. */
+.peek-swatch {
+  transition:
+    translate var(--dur-2) var(--ease-sig) calc(var(--k, 0) * 18ms),
+    scale var(--dur-press) var(--ease-hover),
+    transform var(--dur-press) var(--ease-hover);
+}
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .peek-swatch {
+    translate: calc(var(--k, 0) * 3px) -1px;
+  }
+  /* A pointer on one dot lifts that one further: you are about to choose it. */
+  .group:hover .peek-swatch:hover {
+    scale: 1.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group:hover .peek-swatch { translate: none; }
+}
+
+/* ============================================================================
+   GRID → SITE — the card's screenshot becomes the panel's (lib/site-transition.ts)
+   ============================================================================ */
+/* The one named element morphs; the page around it swaps at once (root has no
+   animation, see the theme switch above), and the panel fades up beside it.
+   The screenshot is the top of the page in both places, so both snapshots are
+   pinned to the top and cover their box: the morph reads as a window opening
+   onto the same page, not a picture being stretched. */
+::view-transition-group(site-shot) {
+  /* Always above the panel fading in around it. */
+  z-index: 2;
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-sig);
+  border-radius: 12px;
+  overflow: hidden;
+}
+::view-transition-old(site-shot),
+::view-transition-new(site-shot) {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation-duration: 340ms;
+  animation-timing-function: var(--ease-sig);
+}
+/* The picture you clicked is the one that travels: it holds for most of the
+   flight and hands over to the live panel only as it lands, so the morph never
+   dips through an empty frame while the panel's own picture is still loading. */
+::view-transition-old(site-shot) { animation-name: site-shot-out; }
+::view-transition-new(site-shot) { animation-name: site-shot-in; }
+@keyframes site-shot-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes site-shot-in { 0%, 55% { opacity: 0; } 100% { opacity: 1; } }
+
+::view-transition-group(site-panel) { animation-duration: 0ms; }
+::view-transition-new(site-panel) { animation: site-panel-in 220ms var(--ease-sig) both; }
+::view-transition-old(site-panel) { animation: site-panel-out 120ms var(--ease-sig) both; }
+@keyframes site-panel-in { from { opacity: 0; } }
+@keyframes site-panel-out { to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   NUMBERS — figures that count up and bars that draw (components/count-up.tsx)
+   ============================================================================ */
+/* Until the component takes over, a figure is held invisible (only when
+   scripts run: html.js). If hydration never comes, it shows anyway. */
+.js .count-up:not([data-armed]):not([data-arrived]) {
+  opacity: 0;
+  animation: arrive-fallback 0s 1.6s forwards;
+}
+.js .count-up[data-armed]:not([data-arrived]) { opacity: 0; }
+@keyframes arrive-fallback { to { opacity: 1; } }
+
+.draw-bar { transform: scaleX(var(--bar, 1)); }
+.js .draw-bar:not([data-armed]):not([data-arrived]) {
+  transform: scaleX(0);
+  animation: bar-fallback 0s 1.6s forwards;
+}
+.js .draw-bar[data-armed]:not([data-drawn]) { transform: scaleX(0); }
+.draw-bar[data-drawn] { transition: transform 700ms var(--ease-sig); }
+@keyframes bar-fallback { to { transform: scaleX(var(--bar, 1)); } }

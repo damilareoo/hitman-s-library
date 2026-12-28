@@ -6,6 +6,9 @@
 'use client'
 
 import { fontName } from '@/lib/font-name'
+import { Check } from '@phosphor-icons/react'
+import { fontFamilyLine, hexValue } from '@/lib/copy'
+import { useCopy } from '@/lib/use-copied'
 import { useState, useEffect } from 'react'
 import { Spinner } from './ui/spinner'
 import { BTN, CARD } from './member-card'
@@ -107,7 +110,7 @@ export function HistoryTab({ siteId, siteName }: { siteId: number; siteName: str
   const looks = foldLooks(snapshots)
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+    <div className="scroll-contained flex flex-col flex-1 min-h-0 overflow-y-auto">
       {trial && (
         <p className="shrink-0 px-4 py-2.5 border-b border-edge text-[12.5px] leading-[1.4] text-ink-3">
           This is your free History. Pro opens it on every site.
@@ -159,6 +162,8 @@ function LookItem({ look, current, only }: { look: Look; current: boolean; only:
 /** What changed from the look before: colours old → new, each new typeface. */
 function ChangeLine({ change }: { change: LookChange }) {
   const colours = change.added.length + change.removed.length > 0
+  // Every swatch and typeface here copies, like everywhere else in the panel.
+  const { copiedId, copy } = useCopy()
   return (
     <div className="flex flex-col gap-1.5 text-[12.5px] text-ink-3">
       <p className="text-ink-4">Changed from the look before</p>
@@ -166,30 +171,60 @@ function ChangeLine({ change }: { change: LookChange }) {
         <p className="flex flex-wrap items-center gap-1.5">
           <span className="text-ink-4 mr-1">Colours</span>
           <span className="sr-only">from {change.removed.join(', ') || 'none'} to {change.added.join(', ') || 'none'}</span>
-          {change.removed.map(h => <Swatch key={'r' + h} hex={h} old />)}
+          {change.removed.map(h => <Swatch key={'r' + h} hex={h} old copied={copiedId === 'r' + h} onCopy={() => copy('r' + h, hexValue(h))} />)}
           <span aria-hidden="true" className="text-ink-4 px-0.5">→</span>
-          {change.added.map(h => <Swatch key={'a' + h} hex={h} />)}
+          {change.added.map(h => <Swatch key={'a' + h} hex={h} copied={copiedId === 'a' + h} onCopy={() => copy('a' + h, hexValue(h))} />)}
         </p>
       )}
       {change.fonts.map(f => (
         <p key={f.role}>
           <span className="text-ink-4 mr-1 capitalize">{f.role}</span>{' '}
-          <span className="text-ink-4">{f.before ? fontName(f.before) : 'None'}</span>
+          <FontName raw={f.before} role={f.role} muted copied={copiedId === 'b' + f.role} onCopy={line => copy('b' + f.role, line, `${fontName(f.before!)} font-family`)} />
           <span aria-hidden="true" className="text-ink-4"> → </span><span className="sr-only"> to </span>
-          <span className="text-ink">{f.after ? fontName(f.after) : 'None'}</span>
+          <FontName raw={f.after} role={f.role} copied={copiedId === 'f' + f.role} onCopy={line => copy('f' + f.role, line, `${fontName(f.after!)} font-family`)} />
         </p>
       ))}
     </div>
   )
 }
 
-function Swatch({ hex, old }: { hex: string; old?: boolean }) {
+function FontName({ raw, role, muted, copied, onCopy }: { raw: string | null; role: string; muted?: boolean; copied: boolean; onCopy: (line: string) => void }) {
+  if (!raw) return <span className="text-ink-4">None</span>
+  const line = fontFamilyLine(raw, role)
   return (
-    <span
-      aria-hidden="true"
-      title={hex}
-      className={'w-3.5 h-3.5 rounded-full border border-black/[0.06] dark:border-white/[0.22] shrink-0' + (old ? ' opacity-40' : '')}
-      style={{ backgroundColor: hex }}
-    />
+    <button
+      type="button"
+      onClick={() => onCopy(line)}
+      title={`Copy ${line}`}
+      className={(muted ? 'text-ink-4' : 'text-ink') + ' inline-flex items-center gap-1 rounded-[5px] underline decoration-transparent underline-offset-2 hover:decoration-edge-strong hover:text-ink'}
+    >
+      {fontName(raw)}
+      {copied && <Check className="w-3 h-3" weight="bold" aria-hidden="true" />}
+    </button>
   )
+}
+
+function Swatch({ hex, old, copied, onCopy }: { hex: string; old?: boolean; copied: boolean; onCopy: () => void }) {
+  const value = hexValue(hex)
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      title={`Copy ${value}`}
+      aria-label={`Copy ${value}`}
+      // The dot is drawn at 14px; the ::before takes the target to 26px.
+      className={'relative grid place-items-center w-3.5 h-3.5 rounded-full border border-black/[0.06] dark:border-white/[0.22] shrink-0 before:absolute before:-inset-1.5 before:content-[\'\'] hover:scale-[1.25]' + (old && !copied ? ' opacity-40' : '')}
+      style={{ backgroundColor: hex, color: inkOnHex(hex) }}
+    >
+      {copied && <Check className="w-2.5 h-2.5" weight="bold" aria-hidden="true" />}
+    </button>
+  )
+}
+
+/** A check that reads on the swatch it sits on. */
+function inkOnHex(hex: string): string {
+  const v = hexValue(hex).slice(1, 7)
+  if (v.length !== 6) return 'currentColor'
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16) / 255)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? 'rgba(0,0,0,0.8)' : 'rgba(255,255,255,0.92)'
 }

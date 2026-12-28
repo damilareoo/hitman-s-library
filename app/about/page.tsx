@@ -5,6 +5,7 @@ import { Brand } from '@/components/brand'
 import { SiteLinks } from '@/components/site-links'
 import { OriginPeek } from '@/components/origin-peek'
 import { Signature } from '@/components/signature'
+import { CountUp } from '@/components/count-up'
 import { queryDesigns } from '@/lib/design-queries'
 
 export const metadata: Metadata = {
@@ -87,7 +88,7 @@ export default async function AboutPage() {
             row becomes something you can see.
           </p>
           <p className="text-reading text-ink-2">
-            {pagination.total} sites so far. First commit <span className="whitespace-nowrap">February 23, 2026</span>.
+            <CountUp value={pagination.total} /> sites so far. First commit <span className="whitespace-nowrap">February 23, 2026</span>.
           </p>
         </div>
 

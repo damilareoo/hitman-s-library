@@ -17,10 +17,10 @@ export function getCachedDetail(id: number | string): DetailRow | null {
 }
 
 /** Fetch now if the row is neither cached nor already on the wire. */
-export function prefetchDetail(id: number | string) {
+export function prefetchDetail(id: number | string, onRow?: (row: DetailRow) => void) {
   const key = String(id)
   if (cache.has(key) || inflight.has(key)) return
-  fetchDetail(key).catch(() => { /* a failed prefetch costs nothing */ })
+  fetchDetail(key).then(onRow).catch(() => { /* a failed prefetch costs nothing */ })
 }
 
 /** Always fetches (unless a request is already in flight) and caches. */
