@@ -29,3 +29,25 @@ test('a weight is not part of the name', () => {
   expect(fontName('Inter Tight')).toBe('Inter Tight')
   expect(fontName('Bold')).toBe('Bold')
 })
+
+test('familyName: one readable name per typeface, or null when it is not one', async () => {
+  const { familyName, familyKey } = await import('./font-name')
+  // Not typefaces: leaked CSS, field names, generic words, icon and maths fonts, fallbacks, system faces.
+  for (const junk of ['sans-serif)))', 'var(--font-body-family)', 'sans-serif!important} .ch2 .ch2-container *', '.product-grid-view-zoom-out--details span',
+    'KaTeX_SansSerif', 'KaTeX_AMS', 'webflow-icons', 'swiper-icons', 'oke-widget-icons', 'JudgemeStar', 'countryCode', 'shopId', 'sans', 'mono', 'font',
+    'body Fallback', 'Apple Color Emoji', 'SFMono-Regular', 'Sf Pro Display', 'Courier New', 'ui-monospace', 'Georgia']) expect(familyName(junk)).toBe(null)
+  // The cut and licence notes are not part of the name.
+  expect(familyName('Inter Variable')).toBe('Inter')
+  expect(familyName('InterVariable')).toBe('Inter')
+  expect(familyName('Saans VF')).toBe('Saans')
+  expect(familyName('Raveo Variable Variable')).toBe('Raveo')
+  expect(familyName('ABC Laica Mono Unlicensed Trial')).toBe('ABC Laica Mono')
+  expect(familyName('Test Untitled Sans')).toBe('Untitled Sans')
+  expect(familyName('Season Mix-TRIAL Regular')).toBe('Season Mix')
+  expect(familyName('SuisseIntlMono-Regular-WebXL')).toBe('Suisse Intl Mono')
+  expect(familyName('TWK Lausanne 400')).toBe('TWK Lausanne')
+  // Real names survive.
+  for (const f of ['Fragment Mono', 'Alliance No. 2', 'Unica 77 LL', 'PP Neue Montreal', 'Instrument Serif']) expect(familyName(f)).toBe(f)
+  expect(familyName('fragmentMono')).toBe('Fragment Mono')
+  expect(familyKey('Suisse Intl')).toBe(familyKey('SuisseIntl'))
+})

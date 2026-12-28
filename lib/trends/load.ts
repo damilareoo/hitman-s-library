@@ -1,15 +1,17 @@
 // lib/trends/load.ts
-// One row per listed site for the trends report: when it was added, its fonts,
-// its colours (largest area first) and its kind. Same sources as the search
+// One row per listed site for the trends report: when it was added, its fonts
+// (and which of them set its headings), its colours (largest area first), its
+// kind and its capture. Same sources as the search
 // index. The computed report is kept in Cloudflare's cache for six hours.
 import { getSql } from '@/lib/db'
 import { computeTrends, type Trends, type TrendSite } from './compute'
 import { siteSlug } from '@/lib/site-slug'
-import { toHttps } from '@/lib/secure-url'
+import { cleanImageUrl } from '@/lib/secure-url'
+import { isOwnMedia, liveCapture } from '@/lib/media'
 
 export async function loadTrendSites(): Promise<TrendSite[]> {
   const rows = await getSql()`
-    SELECT ds.id, ds.source_url, ds.created_at, ds.kind,
+    SELECT ds.id, ds.source_url, ds.created_at, ds.kind, ds.screenshot_url,
       COALESCE(ds.thumbnail_optimized_url, ds.screenshot_url) AS thumb,
       COALESCE(
         (SELECT array_agg(p->>'hex' ORDER BY ord)
@@ -22,13 +24,23 @@ export async function loadTrendSites(): Promise<TrendSite[]> {
            FROM extraction_history eh, jsonb_array_elements(CASE WHEN jsonb_typeof(eh.typography) = 'array' THEN eh.typography ELSE '[]'::jsonb END) t
           WHERE eh.id = ds.current_extraction_id AND t->>'fontFamily' IS NOT NULL),
         ARRAY(SELECT DISTINCT font_family FROM design_typography WHERE source_id = ds.id AND role != 'legacy' AND font_family IS NOT NULL LIMIT 3)
-      ) AS fonts
+      ) AS fonts,
+      COALESCE(
+        (SELECT array_agg(DISTINCT t->>'fontFamily')
+           FROM extraction_history eh, jsonb_array_elements(CASE WHEN jsonb_typeof(eh.typography) = 'array' THEN eh.typography ELSE '[]'::jsonb END) t
+          WHERE eh.id = ds.current_extraction_id AND t->>'role' = 'heading' AND t->>'fontFamily' IS NOT NULL),
+        ARRAY(SELECT DISTINCT font_family FROM design_typography WHERE source_id = ds.id AND role = 'heading' AND font_family IS NOT NULL LIMIT 2)
+      ) AS heading_fonts
     FROM design_sources ds
     WHERE ds.screenshot_url IS NOT NULL`
   return rows.map(r => ({
     id: Number(r.id),
     slug: siteSlug(String(r.source_url)),
-    thumb: toHttps(r.thumb) ?? null,
+    thumb: liveCapture(cleanImageUrl(r.thumb)),
+    // Our own full-page capture, when there is one (newer sites often only
+    // have their share image): the typeface specimens crop its top.
+    capture: isOwnMedia(String(r.screenshot_url ?? '')) ? liveCapture(cleanImageUrl(r.screenshot_url)) : null,
+    headingFonts: ((r.heading_fonts ?? []) as string[]).filter(Boolean),
     addedAt: new Date(r.created_at).toISOString(),
     kind: String(r.kind ?? 'Other'),
     colors: ((r.colors ?? []) as string[]).filter(c => /^#[0-9a-f]{6}$/i.test(c)),
@@ -36,7 +48,7 @@ export async function loadTrendSites(): Promise<TrendSite[]> {
   }))
 }
 
-const KEY = 'https://hitmanslibrary.xyz/__internal/trends/v2'
+const KEY = 'https://hitmanslibrary.xyz/__internal/trends/v5'
 
 export async function trendsCached(): Promise<Trends> {
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default

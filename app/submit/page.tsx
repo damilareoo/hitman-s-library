@@ -29,12 +29,11 @@ export default function SubmitPage() {
       <main className="max-w-[640px] mx-auto px-6 pt-14 pb-32">
 
         {/* Page header — the same shape as About and Changelog: the page
-            name, then one quiet line that sets the expectation honestly. */}
-        <div className="mb-14">
+            name, then one quiet line. The card says what happens next. */}
+        <div className="mb-10">
           <h1 className="text-display text-foreground mb-2">Submit</h1>
           <p className="text-bodytext text-ink-3">
-            Share what you made or found. Every submission gets looked at by a
-            person — not everything makes the shelf.
+            Share a site you made or found.
           </p>
         </div>
 

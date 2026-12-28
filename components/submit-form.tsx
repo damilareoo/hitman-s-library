@@ -1,6 +1,6 @@
 'use client'
 
-import { BTN, INPUT } from '@/components/member-card'
+import { BTN, CARD, ICON, INPUT, R } from '@/components/member-card'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { motion } from 'motion/react'
@@ -21,15 +21,11 @@ type PreviewState =
   | { kind: 'unreachable'; message: string }
   | { kind: 'rate-limited'; retryAfterSeconds: number }
 
-// Every field here uses the site's one input style.
-const FIELD = INPUT
-
 /**
- * The submit form, in page form.
- *
- * Same machinery as the old request dialog — live duplicate check, batch
- * paste, remembered requests — but framed for the maker: it is your work
- * going onto the shelf, not a favour you are asking for.
+ * The submit form: one card. The address field (one per line for several)
+ * with its live check in the body, the optional details folded behind a
+ * footer action, Submit on the right. Same machinery as before: duplicate
+ * check, batch paste, remembered requests, the person check and the limits.
  */
 export function SubmitForm() {
   const [url, setUrl] = useState('')
@@ -203,273 +199,229 @@ export function SubmitForm() {
       ? parts.length > 0 && parts.every(looksLikeUrl)
       : preview.kind === 'new' || preview.kind === 'already-requested')
 
-  if (submitted) {
+  // After sending, the receipt takes the form's place; what this browser
+  // submitted stays listed below either way.
+  if (submitted || batchResults) {
     return (
-      <SubmittedView
-        title={submitted.title}
-        count={submitted.count}
-        onAnother={() => { setSubmitted(null); setUrl(''); setCredit(''); setNote(''); setExtrasOpen(false); setPreview({ kind: 'idle' }) }}
-      />
+      <div className="flex flex-col gap-4">
+        {submitted ? (
+          <SubmittedView
+            title={submitted.title}
+            count={submitted.count}
+            onAnother={() => { setSubmitted(null); setUrl(''); setCredit(''); setNote(''); setExtrasOpen(false); setPreview({ kind: 'idle' }) }}
+          />
+        ) : (
+          <BatchResults
+            results={batchResults!}
+            onAnother={() => { setBatchResults(null); setUrl(''); setPreview({ kind: 'idle' }) }}
+          />
+        )}
+        <YourRequests requests={requests} />
+      </div>
     )
   }
 
+  const label = isBatch
+    ? `Submit ${parts.length} sites`
+    : preview.kind === 'already-requested' ? 'Add my voice' : 'Submit'
+
   return (
-    <div>
-
-      <label htmlFor="submit-url" className="block text-micro text-ink-4 mb-2">
-        Your site&apos;s address
-      </label>
-      <div className="relative">
-        <Globe className="absolute left-3 top-[15px] w-3.5 h-3.5 text-ink-4 pointer-events-none" weight="bold" />
-        <textarea
-          id="submit-url"
-          ref={inputRef}
-          rows={isBatch ? 3 : 2}
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="stripe.com — one per line for several"
-          aria-label="Website addresses, one per line"
-          value={url}
-          onChange={e => setUrl(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canSubmit) { e.preventDefault(); submit() } }}
-          className={`${FIELD} h-auto min-h-[68px] pl-9 pr-9 py-2.5 resize-y`}
-        />
-        {preview.kind === 'checking' && (
-          <span className="absolute right-3 top-[15px]">
-            <Spinner className="w-3.5 h-3.5" />
+    <div className="flex flex-col gap-4">
+      <form
+        className={CARD.shell}
+        onSubmit={e => { e.preventDefault(); if (canSubmit) submit() }}
+      >
+        <div className={CARD.head}>
+          <span>Suggest a site</span>
+          <span className="text-[12px] text-ink-4 tabular-nums">
+            {isBatch ? `${parts.length} addresses` : 'One per line for several'}
           </span>
-        )}
-      </div>
+        </div>
 
-      {/* Hidden from people, irresistible to form-filling bots. Not
-          display:none — some bots skip those; this is off-screen and
-          removed from the tab order and the accessibility tree. */}
-      <div aria-hidden="true" className="absolute w-px h-px overflow-hidden -left-[9999px]">
-        <label htmlFor="hl-company">Company</label>
-        <input id="hl-company" name="company" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={e => setHoneypot(e.target.value)} />
-      </div>
+        <div className={CARD.pad + ' py-4'}>
+          <label htmlFor="submit-url" className="sr-only">Website addresses, one per line</label>
+          <div className="relative">
+            <Globe className={ICON.inline + ' absolute left-3 top-[13px] text-ink-4 pointer-events-none'} weight="bold" />
+            <textarea
+              id="submit-url"
+              ref={inputRef}
+              rows={Math.min(6, Math.max(1, url.split('\n').length))}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="stripe.com"
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && canSubmit && human) { e.preventDefault(); submit() } }}
+              className={`${INPUT} h-auto min-h-10 pl-9 pr-9 py-[9px] leading-[20px] resize-none`}
+            />
+            {preview.kind === 'checking' && (
+              <span className="absolute right-3 top-[13px]">
+                <Spinner className={ICON.inline} />
+              </span>
+            )}
+          </div>
 
-      <PreviewCard preview={preview} />
+          {/* Hidden from people, irresistible to form-filling bots. Not
+              display:none — some bots skip those; this is off-screen and
+              removed from the tab order and the accessibility tree. */}
+          <div aria-hidden="true" className="absolute w-px h-px overflow-hidden -left-[9999px]">
+            <label htmlFor="hl-company">Company</label>
+            <input id="hl-company" name="company" type="text" tabIndex={-1} autoComplete="off" value={honeypot} onChange={e => setHoneypot(e.target.value)} />
+          </div>
 
-      <Turnstile ref={turnstileRef} onToken={setHuman} />
+          <PreviewCard preview={preview} />
 
-      {preview.kind === 'unreachable' && (
-        <p className="mt-3 text-meta text-ink-3 flex items-center gap-1.5">
-          <Warning className="w-3.5 h-3.5 shrink-0 text-[var(--color-error)]" weight="fill" />
-          {preview.message}
-        </p>
-      )}
+          {preview.kind === 'unreachable' && (
+            <p role="status" className="mt-3 text-[13px] text-error-ink flex items-center gap-1.5">
+              <Warning className={ICON.inline + ' shrink-0'} weight="bold" />
+              {preview.message}
+            </p>
+          )}
 
-      {preview.kind === 'rate-limited' && (
-        <p className="mt-3 text-meta text-ink-3">
-          Give it {Math.ceil(preview.retryAfterSeconds / 60)} minute
-          {Math.ceil(preview.retryAfterSeconds / 60) === 1 ? '' : 's'} and try again.
-        </p>
-      )}
+          {preview.kind === 'rate-limited' && (
+            <p role="status" className="mt-3 text-[13px] text-ink-3">
+              Give it {Math.ceil(preview.retryAfterSeconds / 60)} minute
+              {Math.ceil(preview.retryAfterSeconds / 60) === 1 ? '' : 's'} and try again.
+            </p>
+          )}
 
-      {error && (
-        <p className="mt-3 text-meta text-[var(--color-error)] flex items-center gap-1.5">
-          <Warning className="w-3.5 h-3.5 shrink-0" weight="fill" />
-          {error}
-        </p>
-      )}
+          {error && (
+            <p role="status" className="mt-3 text-[13px] text-error-ink flex items-center gap-1.5">
+              <Warning className={ICON.inline + ' shrink-0'} weight="bold" />
+              {error}
+            </p>
+          )}
 
-      {batchResults ? (
-        <BatchResults
-          results={batchResults}
-          onAnother={() => { setBatchResults(null); setUrl(''); setPreview({ kind: 'idle' }) }}
-        />
-      ) : canSubmit && (
-        <div className="mt-4">
-          <button
-            onClick={submit}
-            disabled={submitting || !human}
-            className={BTN.primaryLg + ' w-full gap-2'}
-          >
-            {submitting ? <Spinner className="w-3.5 h-3.5 border-t-background" /> : null}
-            {isBatch
-              ? `Submit ${parts.length} sites`
-              : preview.kind === 'already-requested' ? 'Add my voice' : 'Submit to the shelf'}
-            {!submitting && <ArrowRight className="w-3.5 h-3.5" weight="bold" />}
-          </button>
-          <p className="mt-2.5 text-meta text-ink-4">
-            Nothing posts immediately — every submission passes a person first.
-          </p>
-
-          {!isBatch && (
-            <div className="mt-1">
-              <button
-                type="button"
-                onClick={() => setExtrasOpen(o => !o)}
-                aria-expanded={extrasOpen}
-                className="inline-flex items-center gap-1.5 text-meta text-ink-3 hover:text-ink transition-colors"
-              >
-                {extrasOpen ? <Minus className="w-3 h-3" weight="bold" /> : <Plus className="w-3 h-3" weight="bold" />}
-                {extrasOpen ? 'Less' : 'Your name, email or a note'} — optional
-              </button>
-
-              {extrasOpen && (
-                <div className="mt-3 space-y-3">
-                  <div>
-                    <label htmlFor="submit-credit" className="block text-micro text-ink-4 mb-2">
-                      Your name or handle
-                    </label>
-                    <input
-                      id="submit-credit"
-                      type="text"
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={120}
-                      placeholder="@yourname"
-                      value={credit}
-                      onChange={e => setCredit(e.target.value)}
-                      className={FIELD}
-                    />
-                    <p className="mt-1.5 text-meta text-ink-4">
-                      Goes with your submission so the reviewer can credit you.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label htmlFor="submit-email" className="block text-micro text-ink-4 mb-2">
-                      Your email
-                    </label>
-                    <input
-                      id="submit-email"
-                      type="email"
-                      inputMode="email"
-                      autoComplete="email"
-                      spellCheck={false}
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      className={FIELD}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="submit-note" className="block text-micro text-ink-4 mb-2">
-                      A note
-                    </label>
-                    <input
-                      id="submit-note"
-                      type="text"
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={280}
-                      placeholder="Anything the reviewer should know"
-                      value={note}
-                      onChange={e => setNote(e.target.value)}
-                      className={FIELD}
-                    />
-                  </div>
-                </div>
-              )}
+          {!isBatch && extrasOpen && (
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="submit-credit" className={CARD.label + ' block mb-2'}>Name or handle</label>
+                <input id="submit-credit" type="text" autoComplete="off" spellCheck={false} maxLength={120}
+                  placeholder="@yourname" value={credit} onChange={e => setCredit(e.target.value)} className={INPUT} />
+              </div>
+              <div>
+                <label htmlFor="submit-email" className={CARD.label + ' block mb-2'}>Email</label>
+                <input id="submit-email" type="email" inputMode="email" autoComplete="email" spellCheck={false}
+                  placeholder="you@studio.com" value={email} onChange={e => setEmail(e.target.value)} className={INPUT} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="submit-note" className={CARD.label + ' block mb-2'}>Note</label>
+                <input id="submit-note" type="text" autoComplete="off" spellCheck={false} maxLength={280}
+                  placeholder="Anything the reviewer should know" value={note} onChange={e => setNote(e.target.value)} className={INPUT} />
+              </div>
             </div>
           )}
+
+          <Turnstile ref={turnstileRef} onToken={setHuman} />
+
+          <p className={CARD.meta + ' mt-3'}>
+            {!isBatch && extrasOpen
+              ? 'All optional. Your name goes with the site if it’s added.'
+              : 'A person reviews every site. Added sites appear in the gallery.'}
+          </p>
         </div>
-      )}
+
+        <div className={CARD.foot}>
+          {!isBatch && (
+            <button
+              type="button"
+              onClick={() => setExtrasOpen(o => !o)}
+              aria-expanded={extrasOpen}
+              className={CARD.footBtn}
+            >
+              {extrasOpen ? <Minus className={ICON.inline} weight="bold" /> : <Plus className={ICON.inline} weight="bold" />}
+              {extrasOpen ? 'Hide details' : 'Add your details'}
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={!canSubmit || !human}
+            className={BTN.primary + ' ml-auto'}
+          >
+            {submitting ? <Spinner className={ICON.inline + ' border-t-background'} /> : null}
+            {submitting ? 'Sending…' : label}
+            {!submitting && <ArrowRight className={ICON.inline} weight="bold" />}
+          </button>
+        </div>
+      </form>
 
       <YourRequests requests={requests} />
     </div>
   )
 }
 
+/** A result row inside the card: thumbnail, what we found, and one way on. */
+function ResultRow({ image, favicon, children, action }: { image?: string | null; favicon?: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, transform: 'translateY(4px)' }}
+      animate={{ opacity: 1, transform: 'translateY(0px)' }}
+      transition={{ duration: DUR.color, ease: EASE }}
+      className={'mt-3 flex items-center gap-3 p-2 ' + R.control + ' bg-foreground/[0.025] border border-edge'}
+    >
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={image} alt="" className="w-14 h-10 rounded-[5px] object-cover object-top border border-edge-faint shrink-0 bg-muted" />
+      ) : favicon ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={favicon} alt="" className="w-14 h-10 rounded-[5px] object-contain p-2 border border-edge-faint shrink-0 bg-muted" />
+      ) : (
+        <span className="w-14 h-10 rounded-[5px] border border-edge-faint shrink-0 bg-muted" />
+      )}
+      <div className="min-w-0 flex-1">{children}</div>
+      {action}
+    </motion.div>
+  )
+}
+
+const viewLink = (id: string) => (
+  <Link href={`/?site=${id}`} className={CARD.footBtn + ' shrink-0'}>
+    View <ArrowUpRight className={ICON.inline} weight="bold" />
+  </Link>
+)
+
 function PreviewCard({ preview }: { preview: PreviewState }) {
   if (preview.kind === 'idle' || preview.kind === 'checking') return null
 
-  // Rendered by the parent with more room than a card row affords.
+  // Rendered by the parent as a plain line.
   if (preview.kind === 'unreachable' || preview.kind === 'rate-limited') return null
 
   // The most common outcome, and the one worth getting right: the site is
   // already here. Answer with the site rather than with a refusal.
   if (preview.kind === 'existing') {
     return (
-      <motion.div
-        initial={{ opacity: 0, transform: 'translateY(4px)' }}
-        animate={{ opacity: 1, transform: 'translateY(0px)' }}
-        transition={{ duration: DUR.color, ease: EASE }}
-        className="mt-3 flex items-center gap-3 p-2.5 rounded-[10px] border border-edge bg-muted/30"
-      >
-        {preview.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview.image} alt="" className="w-14 h-10 rounded-[5px] object-cover object-top border border-edge-faint shrink-0" />
-        ) : (
-          <span className="w-14 h-10 rounded-[5px] bg-muted border border-edge-faint shrink-0" />
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-micro text-ink-4 mb-0.5">
-            <Check className="w-3 h-3 text-[var(--color-success)]" weight="bold" />
-            Already in the library
-          </span>
-          <span className="block text-bodytext text-ink truncate">{preview.title}</span>
-        </span>
-        <Link
-          href={`/?site=${preview.id}`}
-          className="shrink-0 inline-flex items-center gap-1 text-meta text-ink-3 hover:text-ink transition-colors"
-        >
-          View it <ArrowUpRight className="w-3.5 h-3.5" weight="bold" />
-        </Link>
-      </motion.div>
+      <ResultRow image={preview.image} action={viewLink(preview.id)}>
+        <p className="text-[13.5px] font-[560] text-ink truncate">{preview.title}</p>
+        <p className="mt-0.5 flex items-center gap-1 text-[12px] text-ink-3">
+          <Check className={ICON.micro + ' text-[var(--color-success)]'} weight="bold" />
+          Already in the library
+        </p>
+      </ResultRow>
     )
   }
 
   if (preview.kind === 'already-requested') {
     const added = preview.status === 'added'
     return (
-      <motion.div
-        initial={{ opacity: 0, transform: 'translateY(4px)' }}
-        animate={{ opacity: 1, transform: 'translateY(0px)' }}
-        transition={{ duration: DUR.color, ease: EASE }}
-        className="mt-3 p-2.5 rounded-[10px] border border-edge bg-muted/30"
-      >
-        <p className="text-micro text-ink-4 mb-1">
-          {added ? 'Added since it was submitted' : 'Already submitted'}
+      <ResultRow image={preview.image} action={added && preview.sourceId ? viewLink(preview.sourceId) : undefined}>
+        <p className="text-[13.5px] font-[560] text-ink truncate">{preview.title ?? 'This site'}</p>
+        <p className="mt-0.5 text-[12px] text-ink-3">
+          {added ? 'Added since it was submitted' : preview.requestCount === 1
+            ? 'Already submitted by one person'
+            : `Already submitted by ${preview.requestCount} people`}
         </p>
-        <p className="text-bodytext text-ink">
-          {preview.title ?? 'This site'}
-        </p>
-        <p className="text-meta text-ink-3 mt-1">
-          {preview.requestCount === 1
-            ? 'One person has asked for this.'
-            : `${preview.requestCount} people have asked for this.`}
-        </p>
-        {added && preview.sourceId && (
-          <Link
-            href={`/?site=${preview.sourceId}`}
-            className="mt-2 inline-flex items-center gap-1 text-meta text-ink hover:opacity-70 transition-opacity"
-          >
-            View it <ArrowUpRight className="w-3 h-3" weight="bold" />
-          </Link>
-        )}
-      </motion.div>
+      </ResultRow>
     )
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, transform: 'translateY(4px)' }}
-      animate={{ opacity: 1, transform: 'translateY(0px)' }}
-      transition={{ duration: DUR.color, ease: EASE }}
-      className="mt-3 flex items-center gap-3 p-2.5 rounded-[10px] border border-edge bg-muted/30"
-    >
-      {preview.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview.image} alt="" className="w-14 h-10 rounded-[5px] object-cover object-top border border-edge-faint shrink-0 bg-muted" />
-      ) : preview.favicon ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview.favicon} alt="" className="w-14 h-10 rounded-[5px] object-contain p-2 border border-edge-faint shrink-0 bg-muted" />
-      ) : (
-        <span className="w-14 h-10 rounded-[5px] border border-edge-faint shrink-0 bg-muted" />
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="text-bodytext text-ink truncate">{preview.title}</p>
-        <p className="text-meta text-ink-4 mt-0.5">
-          {preview.reachable ? 'New to the library — ready for review' : 'Could not load a preview — you can still submit'}
-        </p>
-      </div>
-    </motion.div>
+    <ResultRow image={preview.image} favicon={preview.favicon}>
+      <p className="text-[13.5px] font-[560] text-ink truncate">{preview.title}</p>
+      <p className="mt-0.5 text-[12px] text-ink-3">
+        {preview.reachable ? 'New to the library' : 'No preview, but you can still submit it'}
+      </p>
+    </ResultRow>
   )
 }
 
@@ -481,53 +433,43 @@ function BatchResults({
 }) {
   const received = results.filter(r => r.state === 'received').length
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, transform: 'translateY(6px)' }}
       animate={{ opacity: 1, transform: 'translateY(0px)' }}
       transition={{ duration: DUR.move, ease: EASE }}
-      className="mt-4 rounded-[10px] border border-edge bg-muted/30 p-2.5"
+      className={CARD.shell}
+      role="status"
     >
-      <p className="text-micro text-ink-4 mb-2">
-        {received === results.length
-          ? `All ${received} submitted — the queue has them.`
-          : `${received} of ${results.length} submitted.`}
-      </p>
-      <ul className="space-y-1.5" role="list">
+      <div className={CARD.head}>
+        <span>Submitted</span>
+        <span className="text-[12px] text-ink-4 tabular-nums">{received} of {results.length}</span>
+      </div>
+      <ul className={CARD.pad + ' py-2'} role="list">
         {results.map(r => (
-          <li key={r.url} className="flex items-center gap-2 min-w-0">
-            <span className="flex-1 truncate text-meta text-ink-3">{r.url}</span>
+          <li key={r.url} className="h-10 flex items-center gap-3 min-w-0 border-t border-edge-faint first:border-t-0">
+            <span className="flex-1 truncate text-[13.5px] text-ink-2">{r.url}</span>
             {r.state === 'received' && (
-              <span className="shrink-0 text-micro text-[var(--color-success)]">Submitted</span>
+              <span className="shrink-0 inline-flex items-center gap-1 text-[12px] text-ink-3">
+                <Check className={ICON.micro + ' text-[var(--color-success)]'} weight="bold" /> Submitted
+              </span>
             )}
             {r.state === 'existing' && r.site && (
-              <Link
-                href={`/?site=${r.site.id}`}
-                className="shrink-0 text-micro text-ink-2 hover:text-ink underline underline-offset-2 transition-colors"
-              >
-                In library
+              <Link href={`/?site=${r.site.id}`} className="shrink-0 text-[12px] text-ink-2 hover:text-ink underline underline-offset-2 transition-colors">
+                In the library
               </Link>
             )}
             {r.state === 'invalid' && (
-              <span className="shrink-0 text-micro text-[var(--color-error)]" title={r.message}>Skipped</span>
+              <span className="shrink-0 text-[12px] text-error-ink" title={r.message}>Skipped</span>
             )}
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex items-center justify-center gap-2">
-        <button
-          onClick={onAnother}
-          className={BTN.secondary}
-        >
-          Submit more
-        </button>
-        <Link
-          href="/"
-          className={BTN.primary}
-        >
-          Done
-        </Link>
+      <div className={CARD.foot}>
+        <span className={CARD.meta + ' pl-2 max-sm:hidden'}>A person reviews each one.</span>
+        <button onClick={onAnother} className={CARD.footBtn + ' ml-auto'}>Submit more</button>
+        <Link href="/" className={BTN.primary}>Done</Link>
       </div>
-    </motion.div>
+    </motion.section>
   )
 }
 
@@ -535,34 +477,32 @@ function SubmittedView({
   title, count, onAnother,
 }: { title: string | null; count: number; onAnother: () => void }) {
   return (
-    <motion.div
+    <motion.section
       initial={{ opacity: 0, transform: 'translateY(6px)' }}
       animate={{ opacity: 1, transform: 'translateY(0px)' }}
       transition={{ duration: DUR.move, ease: EASE }}
+      className={CARD.shell}
+      role="status"
     >
-      <h2 className="text-heading text-foreground">
-        Submitted{title ? ` — ${title}` : ''}
-      </h2>
-      <p className="mt-1 text-bodytext text-ink-3 max-w-[420px] leading-relaxed">
-        {count > 1
-          ? `You're the ${ordinal(count)} person to ask for it. It'll land on the shelf if it makes the cut.`
-          : "It goes into the queue. If it makes the cut, it lands on the shelf."}
-      </p>
-      <div className="mt-5 flex items-center gap-2">
-        <button
-          onClick={onAnother}
-          className={BTN.secondary}
-        >
-          Submit another
-        </button>
-        <Link
-          href="/"
-          className={BTN.primary}
-        >
-          Back to the shelf
+      <div className={CARD.head}>
+        <span>Submitted</span>
+        <Check className={ICON.inline + ' text-[var(--color-success)]'} weight="bold" />
+      </div>
+      <div className={CARD.pad + ' py-4'}>
+        <p className={CARD.title + ' truncate'}>{title ?? 'Your site'}</p>
+        <p className={CARD.body + ' mt-1'}>
+          {count > 1
+            ? `You're the ${ordinal(count)} person to ask for it. A person reviews it next.`
+            : 'A person reviews it next. If it’s added, it appears in the gallery.'}
+        </p>
+      </div>
+      <div className={CARD.foot}>
+        <button onClick={onAnother} className={CARD.footBtn}>Submit another</button>
+        <Link href="/" className={BTN.primary + ' ml-auto'}>
+          Back to the library <ArrowRight className={ICON.inline} weight="bold" />
         </Link>
       </div>
-    </motion.div>
+    </motion.section>
   )
 }
 
@@ -571,25 +511,28 @@ function YourRequests({ requests }: { requests: ReturnType<typeof useSiteRequest
   if (shown.length === 0) return null
 
   return (
-    <div className="mt-8 pt-6 border-t border-edge">
-      <p className="text-micro text-ink-4 mb-2">You submitted</p>
-      <ul className="space-y-1" role="list">
+    <section className={CARD.shell}>
+      <div className={CARD.head}>
+        <span>You submitted</span>
+        <span className="text-[12px] text-ink-4 tabular-nums">{requests.length}</span>
+      </div>
+      <ul className={CARD.pad + ' py-2'} role="list">
         {shown.map(entry => {
           const added = entry.status === 'added' && entry.sourceId
           return (
-            <li key={entry.normalized} className="flex items-center gap-2">
-              <span className="flex-1 truncate text-meta text-ink-3">
+            <li key={entry.normalized} className="h-10 flex items-center gap-3 border-t border-edge-faint first:border-t-0">
+              <span className="flex-1 truncate text-[13.5px] text-ink-2">
                 {entry.title ?? entry.normalized}
               </span>
               {added ? (
                 <Link
                   href={`/?site=${entry.sourceId}`}
-                  className="shrink-0 inline-flex items-center gap-1 text-micro text-[var(--color-success)] hover:opacity-70 transition-opacity"
+                  className="shrink-0 inline-flex items-center gap-1 text-[12px] text-ink-2 hover:text-ink transition-colors"
                 >
-                  <Check className="w-3 h-3" weight="bold" /> Added
+                  <Check className={ICON.micro + ' text-[var(--color-success)]'} weight="bold" /> Added
                 </Link>
               ) : (
-                <span className="shrink-0 text-micro text-ink-4">
+                <span className="shrink-0 text-[12px] text-ink-4">
                   {entry.status === 'dismissed' ? 'Passed' : 'Pending'}
                 </span>
               )}
@@ -597,11 +540,10 @@ function YourRequests({ requests }: { requests: ReturnType<typeof useSiteRequest
           )
         })}
       </ul>
-      <p className="mt-3 text-meta text-ink-4 leading-relaxed">
-        Your browser remembers what you submitted and checks back, so you&apos;ll
-        see here when it&apos;s live.
-      </p>
-    </div>
+      <div className={CARD.foot + ' px-4'}>
+        <span className={CARD.meta}>You&apos;ll see here when one is added.</span>
+      </div>
+    </section>
   )
 }
 

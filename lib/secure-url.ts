@@ -1,3 +1,5 @@
+import { decodeEntities } from './clean-title'
+
 /**
  * Upgrade a scraped `http://` URL to `https://`.
  *
@@ -17,4 +19,15 @@
 export function toHttps(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string' || !raw) return null
   return raw.startsWith('http://') ? 'https://' + raw.slice('http://'.length) : raw
+}
+
+/**
+ * An image URL as stored, made safe to render. Some were scraped out of HTML
+ * attributes with their entities intact ("?auto=format&amp;fit=crop"), which
+ * makes them 404; decode them, then upgrade to https. Decoding on read means
+ * existing rows work without a migration.
+ */
+export function cleanImageUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string' || !raw) return null
+  return toHttps(decodeEntities(raw))
 }

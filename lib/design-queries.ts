@@ -4,9 +4,9 @@
 // Both the server-rendered gallery and /api/design/filter-advanced call these,
 // so the first paint and every subsequent fetch cannot drift apart.
 import { isOwnMedia } from '@/lib/media'
-import { toHttps } from '@/lib/secure-url'
+import { cleanImageUrl } from '@/lib/secure-url'
 import { getSql } from '@/lib/db'
-import { cleanTitle, decodeEntities } from './clean-title'
+import { cleanTitle } from './clean-title'
 import { getHistoriesByIds } from './extraction-history'
 import { DRIFT_ENABLED, driftBetween } from './drift'
 
@@ -116,15 +116,8 @@ function parseTags(raw: unknown): string[] {
   return []
 }
 
-/**
- * Some thumbnail URLs were scraped out of HTML attributes and stored with their
- * entities intact ("?auto=format&amp;fit=crop"), which makes them 404. Decode on
- * read so existing rows work without a migration.
- */
-function cleanUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw) return null
-  return toHttps(decodeEntities(raw))
-}
+/** Stored image URLs, entity-decoded and on https (see cleanImageUrl). */
+const cleanUrl = cleanImageUrl
 
 function parseMetadata(raw: unknown): Record<string, any> {
   if (!raw) return {}

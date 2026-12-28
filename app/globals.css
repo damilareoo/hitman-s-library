@@ -280,9 +280,13 @@ a[href] *,
   }
 }
 
-:focus-visible:not(input):not(textarea):not(select) {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+/* The fallback focus ring, in the base layer so a control's own
+   focus-visible:outline-pro (the amber ring, DESIGN §12) wins over it. */
+@layer base {
+  :focus-visible:not(input):not(textarea):not(select) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -556,3 +560,4 @@ html.lenis body {
 @media (prefers-reduced-motion: reduce) {
   .card-enter { animation: none; }
 }
+

@@ -87,7 +87,7 @@ export default async function AboutPage() {
             row becomes something you can see.
           </p>
           <p className="text-reading text-ink-2">
-            {pagination.total} sites so far. First commit February 23, 2026.
+            {pagination.total} sites so far. First commit <span className="whitespace-nowrap">February 23, 2026</span>.
           </p>
         </div>
 
