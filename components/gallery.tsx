@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useCallback, useMemo, Fragment } from 'react'
+import React, { useState, useEffect, useRef, useCallback, useMemo, Fragment, startTransition } from 'react'
 import { useTheme } from 'next-themes'
 import { Sun, Moon, SpeakerHigh, SpeakerSlash, MagnifyingGlass, X, ArrowRight, Plus, DotsThree, BookmarkSimple } from '@phosphor-icons/react'
 import dynamic from 'next/dynamic'
@@ -8,7 +8,6 @@ import { DesignCard, type Design } from '@/components/design-card'
 import { ViewSwitcher, type LibraryView } from '@/components/view-switcher'
 import { SortMenu } from '@/components/sort-menu'
 import { IndexView } from '@/components/index-view'
-import { getLenis } from '@/lib/smooth-scroll'
 import { SIMILAR_ENABLED } from '@/lib/drift'
 import { UNSORTED, displayKind } from '@/lib/categories'
 import { TasteSignup } from '@/components/taste-signup'
@@ -35,6 +34,8 @@ import { EASE, DUR, MENU } from '@/lib/motion'
 import Link from 'next/link'
 import { useIsBelowMd, useIsNarrow, useIsPhone } from '@/lib/use-is-narrow'
 import { useUrlParams } from '@/lib/use-url-params'
+import type { SiteDetailPanel as PanelComponent } from '@/components/site-detail-panel'
+import { closeToCard, isMorphing, openFromCard } from '@/lib/site-transition'
 import { Refine } from '@/components/refine'
 import { CARD, BTN, INPUT } from '@/components/member-card'
 import { refineFromParams, refineToParams, refineApiQuery, refineActive, type RefineQuery } from '@/lib/search/refine-params'
@@ -43,6 +44,7 @@ import { openProOffer, lockSeen, tryUsed } from '@/lib/pro-offer'
 import { JoinWall, visitStart, wallLifted, type ShelfSite } from '@/components/join-wall'
 import { openedSites, returning } from '@/lib/nudge'
 import { prefetchDetail } from '@/lib/detail-cache'
+import { warmUnderlay } from '@/lib/preview-image'
 import { track } from '@/lib/analytics'
 
 const gridVariants = {
@@ -68,17 +70,28 @@ const SORT_TO_SLUG = new Map(SORT_OPTIONS.map(o => [o.value, o.slug]))
  * part of the first paint, so it waits for the first card to be opened instead
  * of riding along in the gallery bundle.
  */
-const SiteDetailPanel = dynamic(
-  () => import('@/components/site-detail-panel').then(m => m.SiteDetailPanel),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
-    ),
-  },
-)
+let LoadedPanel: typeof PanelComponent | null = null
+const loadPanel = () => import('@/components/site-detail-panel').then(m => (LoadedPanel = m.SiteDetailPanel))
+const LazyPanel = dynamic(loadPanel, {
+  ssr: false,
+  loading: () => (
+    <div className="flex flex-1 items-center justify-center">
+      <Spinner />
+    </div>
+  ),
+})
+/**
+ * Once the chunk is in, the panel renders directly rather than through
+ * dynamic()'s Suspense boundary: React holds a resolved boundary back for up
+ * to 300ms, which left the panel empty on the frame the grid → site view
+ * transition captures (and a spinner-blink on every open).
+ */
+function SiteDetailPanel(props: React.ComponentProps<typeof PanelComponent>) {
+  // Latched per mount: swapping from the lazy wrapper to the direct one under
+  // an open panel would remount it (and reload its live preview).
+  const [Panel] = useState(() => LoadedPanel)
+  return Panel ? <Panel {...props} /> : <LazyPanel {...props} />
+}
 
 interface Pagination {
   total: number
@@ -120,6 +133,12 @@ function SkeletonCard() {
       </div>
     </div>
   )
+}
+
+const SHEET_VARIANTS = {
+  exit: () => isMorphing()
+    ? { opacity: 0, transition: { duration: 0 } }
+    : { opacity: 0, transform: 'translateX(24px)', transition: { duration: 0.16, ease: EASE } },
 }
 
 export function Gallery({ initialDesigns, initialPagination, initialCategories, initialSimilar, initialParams, initialColor, initialSite }: GalleryProps) {
@@ -395,10 +414,10 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
 
   // The panel chunk is the one part of opening a site that has to download.
   // Fetch it while the page is idle so the first open mounts instantly. The
-  // import is the same one dynamic() above loads on demand, so it fills the
-  // same chunk cache (next/dynamic no longer exposes a preload()).
+  // import is the same one dynamic() above loads on demand, and once it lands
+  // the panel renders without a Suspense boundary (see SiteDetailPanel).
   useEffect(() => {
-    const warm = () => { import('@/components/site-detail-panel').catch(() => {}) }
+    const warm = () => { loadPanel().catch(() => {}) }
     if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
       const id = window.requestIdleCallback(warm, { timeout: 2500 })
       return () => window.cancelIdleCallback(id)
@@ -454,12 +473,19 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
       // A slower earlier request must not overwrite a newer one.
       if (seq !== requestSeq.current) return
       const incoming: Design[] = data.designs || []
-      setDesigns(prev => (append ? [...prev, ...incoming] : incoming))
-      setPagination({
-        total: data.pagination?.total ?? incoming.length,
-        hasMore: data.pagination?.hasMore ?? false,
-        offset: data.pagination?.offset ?? offset,
-      })
+      const apply = () => {
+        setDesigns(prev => (append ? [...prev, ...incoming] : incoming))
+        setPagination({
+          total: data.pagination?.total ?? incoming.length,
+          hasMore: data.pagination?.hasMore ?? false,
+          offset: data.pagination?.offset ?? offset,
+        })
+      }
+      // The next page lands while you are scrolling. As a transition React
+      // renders its cards in slices between frames instead of one long task,
+      // so nothing you are touching waits on cards you have not reached yet.
+      if (append) startTransition(apply)
+      else apply()
     } catch {
       // A failed refetch changes nothing: wiping thirty-two rendered cards
       // on a network hiccup is how "All sites 0" happened. The stale grid
@@ -788,6 +814,11 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     })
   }, [updateParams])
 
+  // Closing hands the panel's preview back to the card it came from.
+  const closePanel = useCallback(() => {
+    closeToCard(selectedId, () => selectDesign(null))
+  }, [selectedId, selectDesign])
+
   const isNarrow = useIsNarrow()
   const isBelowMd = useIsBelowMd()
   // Where the panel is a sheet over the page instead of a column. The index
@@ -796,16 +827,11 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   const isPhone = useIsPhone()
 
   // Lock the page under anything modal: the sheet below the 3-pane split and
-  // the browse layer. Lenis has to be told as well — an overflow rule stops
-  // the native scrollbar but not a wheel it has already claimed.
+  // the browse layer.
   useEffect(() => {
     const lock = browseOpen || (isPanelOpen && panelIsSheet)
-    const lenis = getLenis()
-    if (lock) lenis?.stop()
-    else lenis?.start()
     document.body.style.overflow = lock ? 'hidden' : ''
     return () => {
-      getLenis()?.start()
       document.body.style.overflow = ''
     }
   }, [isPanelOpen, browseOpen, panelIsSheet])
@@ -816,7 +842,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     if (!isPanelOpen) return
 
     function onKeyDown(e: globalThis.KeyboardEvent) {
-      if (e.key === 'Escape') { selectDesign(null); return }
+      if (e.key === 'Escape') { closePanel(); return }
       if (e.key !== 'Tab') return
       const sheet = sheetRef.current
       if (!sheet || !sheet.offsetParent) return // hidden on desktop — don't trap
@@ -834,7 +860,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isPanelOpen, selectDesign])
+  }, [isPanelOpen, closePanel])
 
   // ⌘K (Ctrl+K off a Mac) opens the browse layer anywhere. "/" does the same
   // unless something is being typed into — a slash in a search field is a
@@ -859,8 +885,10 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
   const handleCardClick = useCallback((design: Design) => {
     sounds.playSelect()
     track('design_opened', { source_id: design.id, opening_surface: 'gallery' })
-    selectDesign(design)
-  }, [sounds, selectDesign])
+    // The card's screenshot grows into the panel's (lib/site-transition).
+    if (design.id === selectedId) { selectDesign(design); return }
+    openFromCard(design.id, () => selectDesign(design))
+  }, [sounds, selectDesign, selectedId])
 
   // A swatch anywhere — card dot or panel color row — lands here. Color is a
   // mode, not an extra filter: it owns the grid and steps on every other
@@ -959,10 +987,10 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
     })
   }, [updateParams])
 
+  // A jump, not a glide: the view changed under you, so there is nothing to
+  // travel past. `instant` overrides the page's smooth scroll-behavior.
   const scrollToTop = useCallback(() => {
-    const lenis = getLenis()
-    if (lenis) lenis.scrollTo(0, { immediate: true })
-    else window.scrollTo({ top: 0 })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [])
 
   const setView = useCallback((next: LibraryView) => {
@@ -1105,7 +1133,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
         useCase: selectedDesign.useCase,
         kind: selectedDesign.kind,
       } : undefined}
-      onClose={() => selectDesign(null)}
+      onClose={closePanel}
       onFindColor={handleColorClick}
       initialTab={panelTab}
       onTabChange={tab => updateParams(p => {
@@ -1122,13 +1150,15 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
           the header and nine categories to reach it is a long trip. */}
       <a
         href="#gallery"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-3 focus:py-2 focus:rounded-[10px] focus:border focus:border-edge-strong focus:bg-background focus:text-bodytext focus:text-ink focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-3 focus:py-2 focus:rounded-[10px] focus:border focus:border-edge-strong focus:bg-background focus:text-bodytext focus:text-ink"
       >
         Skip to sites
       </a>
 
       {/* Header */}
-      <header className="sticky top-0 z-50 border-b border-edge-strong bg-background/95 backdrop-blur-sm">
+      {/* Solid, not frosted: at 95% the blur was invisible, but it re-blurred
+          every screenshot passing under the header on every scroll frame. */}
+      <header className="sticky top-0 z-50 border-b border-edge-strong bg-background">
         {/* px-5 at every width keeps the mark, the search trigger and the
             actions on one 20px line. */}
         <div className="relative h-14 px-5 max-sm:px-3 flex items-center gap-4 max-sm:gap-2">
@@ -1368,7 +1398,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
                     <button
                       onClick={() => handleColorClick(hex)}
                       aria-label={`Back to ${hex}`}
-                      className="shrink-0 inline-flex items-center gap-1.5 h-6 pl-1.5 pr-2.5 rounded-full border border-edge bg-card text-[11.5px] font-medium tracking-[0.01em] text-ink-3 hover:text-ink hover:border-edge-strong transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25"
+                      className="shrink-0 inline-flex items-center gap-1.5 h-6 pl-1.5 pr-2.5 rounded-full border border-edge bg-card text-[11.5px] font-medium tracking-[0.01em] text-ink-3 hover:text-ink hover:border-edge-strong transition-colors"
                     >
                       <span
                         aria-hidden="true"
@@ -1571,7 +1601,7 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
                         onClick={() => handleCardClick(design)}
                         // Hover is the look before the leap: warm the detail
                         // row so the click opens on data, not a spinner.
-                        onHover={() => { sounds.playHover(); prefetchDetail(design.id) }}
+                        onHover={() => { sounds.playHover(); prefetchDetail(design.id, row => warmUnderlay(row.screenshot_url)) }}
                         onTagClick={handleTagClick}
                         onColorClick={handleColorClick}
                         hasAnimated={hasAnimated.current}
@@ -1610,40 +1640,42 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
 
       {/* Detail panel — the column is always here. The empty state names
             what the panel holds, which is how you learn the tabs exist. */}
-        {/* The page under it never takes this column's wheel: Lenis skips it
-            (data-lenis-prevent), and a scroll inside that reaches its end
-            stops here instead of carrying on to the page. */}
-        <div data-lenis-prevent className={(view === 'index' ? 'hidden md:flex' : 'hidden xl:flex') + ' xl:col-span-4 track-panel' + ' flex-col sticky top-14 z-40 h-[calc(100vh-56px)] overflow-hidden overscroll-contain border-l border-edge-strong bg-background'}>
-          <AnimatePresence mode="wait">
-            {isPanelOpen && !panelIsSheet ? (
-              <motion.div
-                key={selectedId}
-                // Switching sites is constant: the new one fades up at once,
-                // the old one leaves without holding the column empty.
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, transition: { duration: 0 } }}
-                transition={{ duration: 0.12, ease: EASE }}
-                className="flex flex-col h-full"
-              >
-                {renderDetailPanel('desktop')}
-              </motion.div>
-            ) : (
-              <motion.div
-                key="empty"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: proNudgeOpen ? 0 : 1 }}
-                className="flex items-center justify-center h-full"
-              >
-                <div className="flex flex-col items-center gap-2 text-center px-6">
-                  <p className="text-meta text-ink-4">Select a site</p>
-                  <p className="text-micro text-ink-4">
-                    preview · mobile · colors · type
-                  </p>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+        {/* A scroll inside this column that reaches its end stops here
+            instead of carrying on to the page. */}
+        <div className={(view === 'index' ? 'hidden md:flex' : 'hidden xl:flex') + ' xl:col-span-4 track-panel' + ' flex-col sticky top-14 z-40 h-[calc(100vh-56px)] overflow-hidden overscroll-contain border-l border-edge-strong bg-background'}>
+          {/* No AnimatePresence: every leave here was instant anyway, and an
+              exit that waits a frame would hold the opening panel back — and a
+              view transition (lib/site-transition) captures the new panel before
+              any frame runs. Each entry fades up on its own. */}
+          {isPanelOpen && !panelIsSheet ? (
+            <motion.div
+              key={selectedId}
+              data-site-panel
+              // Switching sites is constant: the new one fades up at once,
+              // the old one leaves without holding the column empty. Opened
+              // from a card, the view transition does the entrance instead.
+              initial={isMorphing() ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.12, ease: EASE }}
+              className="flex flex-col h-full"
+            >
+              {renderDetailPanel('desktop')}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: proNudgeOpen ? 0 : 1 }}
+              className="flex items-center justify-center h-full"
+            >
+              <div className="flex flex-col items-center gap-2 text-center px-6">
+                <p className="text-meta text-ink-4">Select a site</p>
+                <p className="text-micro text-ink-4">
+                  preview · mobile · colors · type
+                </p>
+              </div>
+            </motion.div>
+          )}
         </div>
 
       </div>
@@ -1680,18 +1712,22 @@ export function Gallery({ initialDesigns, initialPagination, initialCategories, 
               exit={{ opacity: 0 }}
               transition={{ duration: 0.22 }}
               className="xl:hidden fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px]"
-              onClick={() => selectDesign(null)}
+              onClick={closePanel}
             />
 
             <motion.div
               key="sheet"
               ref={sheetRef}
+              data-site-panel
               role="dialog"
               aria-modal="true"
               aria-label="Site details"
-              initial={{ opacity: 0, transform: 'translateX(24px)' }}
+              initial={isMorphing() ? false : { opacity: 0, transform: 'translateX(24px)' }}
               animate={{ opacity: 1, transform: 'translateX(0px)' }}
-              exit={{ opacity: 0, transform: 'translateX(24px)', transition: { duration: 0.16, ease: EASE } }}
+              // A function variant is read when the exit starts: closing into a
+              // card, the view transition carries the sheet away instead.
+              variants={SHEET_VARIANTS}
+              exit="exit"
               transition={{ type: 'spring', damping: 38, stiffness: 420, mass: 0.8 }}
               className="site-sheet xl:hidden fixed z-50 flex flex-col overflow-hidden bg-card border border-edge-strong"
               style={{

@@ -13,13 +13,13 @@ export default function TrendsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <nav className="sticky top-0 z-50 border-b border-edge bg-background/90 backdrop-blur-md">
-        <div className="max-w-[640px] mx-auto px-6 h-12 flex items-center justify-between">
+        <div className="max-w-[1120px] mx-auto px-6 sm:px-8 h-12 flex items-center justify-between">
           <Brand />
           <span className="text-meta text-ink-4">Trends</span>
         </div>
       </nav>
       <SiteLinks />
-      <main className="max-w-[640px] mx-auto px-6 pt-14 pb-32">
+      <main className="max-w-[1120px] mx-auto px-6 sm:px-8 pt-8 sm:pt-10 pb-32">
         <TrendsReport />
       </main>
     </div>

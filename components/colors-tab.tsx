@@ -3,11 +3,11 @@
 
 import { track as trackEvent } from '@/lib/analytics'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, MagnifyingGlass } from '@phosphor-icons/react'
+import { MagnifyingGlass } from '@phosphor-icons/react'
+import { CopyMark } from './copy-mark'
 import { parse, oklch as toOklch, clampChroma } from 'culori'
-import { useSoundsContext } from '@/contexts/sounds-context'
 import { TabEmptyState } from './tab-empty-state'
-import { useCopied } from '@/lib/use-copied'
+import { useCopy } from '@/lib/use-copied'
 
 interface ColorRow {
   hex_value: string
@@ -79,9 +79,7 @@ export function ColorsTab({ colors, extractionError, onFindColor }: {
   onFindColor?: (hex: string) => void
 }) {
   const [format, setFormat] = useState<'hex' | 'oklch'>('hex')
-  const rowCopy = useCopied()
-  const exportCopy = useCopied()
-  const { playCopy } = useSoundsContext()
+  const rowCopy = useCopy()
 
   // One track, one thumb — the same control as the panel tabs, at the size of
   // a secondary choice. Measured so the thumb follows the label widths.
@@ -154,17 +152,12 @@ export function ColorsTab({ colors, extractionError, onFindColor }: {
     return `extend: {\n  colors: {\n    brand: {\n${entries}\n    },\n  },\n}`
   }
 
-  async function copy(text: string, mark: () => void) {
-    try {
-      await navigator.clipboard.writeText(text)
-      trackEvent('color_copied', { format })
-      playCopy()
-      mark()
-    } catch { /* clipboard unavailable */ }
+  async function copy(i: number, text: string) {
+    if (await rowCopy.copy(i, text)) trackEvent('color_copied', { format })
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+    <div className="scroll-contained flex flex-col flex-1 min-h-0 overflow-y-auto">
 
       <div className="sticky top-0 bg-background px-4 pt-3 pb-1 flex items-center justify-between gap-2 shrink-0 z-10">
         <div
@@ -219,12 +212,15 @@ export function ColorsTab({ colors, extractionError, onFindColor }: {
               <div
                 key={`${color.hex_value}-${i}`}
                 style={{ background: color.hex_value, height: bandHeight(color), color: inkOn(color) }}
-                className="group relative w-full flex items-stretch text-left transition-[filter] duration-[var(--dur-2)] ease-[var(--ease-sig)] hover:brightness-[1.06] focus-within:brightness-[1.06]"
+                className="group relative w-full flex items-stretch text-left transition-[filter] duration-[var(--dur-2)] ease-[var(--ease-sig)] hover:brightness-[1.06] focus-within:brightness-[1.06] has-[button:first-child:active]:brightness-[0.94] has-[button:first-child:active]:duration-75"
               >
                 <button
-                  onClick={() => copy(value, () => rowCopy.markCopied(i))}
+                  onClick={() => copy(i, value)}
                   title={`Copy ${value}`}
-                  className="flex-1 min-w-0 flex items-center justify-between px-3.5 focus-visible:outline-none"
+                  // A band is too wide to scale; it dips for the press instead,
+                  // the way a card's screenshot does.
+                  data-no-press
+                  className="flex-1 min-w-0 flex items-center justify-between px-3.5 focus-visible:-outline-offset-2"
                 >
                   <span className="text-meta tabular-nums opacity-90">{value}</span>
                   <span className="flex items-center gap-2.5">
@@ -233,19 +229,14 @@ export function ColorsTab({ colors, extractionError, onFindColor }: {
                         {Math.round(share * 100)}%
                       </span>
                     )}
-                    <span className={[
-                      'text-micro transition-opacity duration-150',
-                      copied ? 'opacity-90' : 'opacity-0 group-hover:opacity-70',
-                    ].join(' ')}>
-                      {copied ? 'copied' : 'copy'}
-                    </span>
+                    <CopyMark copied={copied} />
                   </span>
                 </button>
                 <button
                   onClick={() => onFindColor?.(color.hex_value)}
                   aria-label={`Find sites near ${color.hex_value}`}
                   title="Find sites near this color"
-                  className="w-10 shrink-0 flex items-center justify-center border-l border-black/[0.08] dark:border-white/[0.14] transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.1] focus-visible:outline-none focus-visible:bg-black/[0.08] dark:focus-visible:bg-white/[0.12]"
+                  className="w-10 shrink-0 flex items-center justify-center border-l border-black/[0.08] dark:border-white/[0.14] transition-colors hover:bg-black/[0.06] dark:hover:bg-white/[0.1] focus-visible:-outline-offset-2"
                 >
                   <MagnifyingGlass className="w-3.5 h-3.5 opacity-75 group-hover:opacity-100 transition-opacity" weight="bold" />
                 </button>

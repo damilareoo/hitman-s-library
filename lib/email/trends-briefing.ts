@@ -3,6 +3,7 @@
 // library's own data and a link to the full report. Same card as the other
 // Pro emails. Light only.
 import type { Trends } from '@/lib/trends/compute'
+import { highlights } from '@/lib/trends/highlights'
 
 const SITE = 'https://hitmanslibrary.xyz'
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
@@ -20,27 +21,22 @@ export interface Finding { text: string; weight: number }
  * rather than read "0% from 11%".
  */
 export function rankedFindings(t: Trends): Finding[] {
-  const shareOf = (n: number, of: number) => (of ? n / of : 0)
-  const rising = t.fonts
-    .filter(f => f.recent >= 2)
-    .map(f => ({ name: f.name, d: shareOf(f.recent, t.recentCount) - shareOf(f.earlier, t.earlierCount), now: shareOf(f.recent, t.recentCount), before: shareOf(f.earlier, t.earlierCount) }))
-    .sort((a, b) => b.d - a.d)[0]
-  const hues = t.hues.filter(h => h.name !== 'Neutral').map(h => ({ ...h, d: h.recent - h.earlier }))
-  const up = [...hues].sort((a, b) => b.d - a.d)[0], down = [...hues].sort((a, b) => a.d - b.d)[0]
+  const { font: rising, colour } = highlights(t)
   const out: Finding[] = []
-  if (rising && rising.d > 0.01) {
+  if (rising) {
     out.push({
-      weight: rising.d,
+      weight: rising.now - rising.before,
       text: rising.before > 0
         ? `${rising.name} is spreading: ${pct(rising.now)} of new sites use it, up from ${pct(rising.before)}.`
         : `${rising.name} is new this month: ${pct(rising.now)} of new sites already use it.`,
     })
   }
-  if (up && down && up.d > 0.01) {
-    const fall = down.recent > 0
-      ? `${down.name.toLowerCase()} is down (${pct(down.recent)} from ${pct(down.earlier)})`
-      : `${down.name.toLowerCase()} has faded out (it was ${pct(down.earlier)})`
-    out.push({ weight: Math.max(up.d, -down.d), text: `${up.name} accents are up (${pct(up.recent)} from ${pct(up.earlier)}); ${fall}.` })
+  if (colour) {
+    const { up, down } = colour
+    const fall = down.now > 0
+      ? `${down.name.toLowerCase()} is down (${pct(down.now)} from ${pct(down.before)})`
+      : `${down.name.toLowerCase()} has faded out (it was ${pct(down.before)})`
+    out.push({ weight: Math.max(up.now - up.before, down.before - down.now), text: `${up.name} accents are up (${pct(up.now)} from ${pct(up.before)}); ${fall}.` })
   }
   out.push({
     weight: Math.abs(t.serif.recent - t.serif.earlier),

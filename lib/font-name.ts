@@ -4,6 +4,7 @@
 // `Geist-2834beb400d960cd` or `typefolder-font-471220555`. The stored name
 // stays as it is (the type specimen loads the font by it); this is only for
 // labels and for matching what someone types.
+import { isNotAFont, isSystemFont } from '@/lib/tokens/font-kind'
 
 // Foundry prefixes that read in capitals (Dinamo's ABC, Grilli's GT, Pangram's PP…).
 const FOUNDRY = /^(abc|gt|pp|tt|nb|ff|ft|sf|stk|bdo|ibm|ks)(?=[A-Z])/
@@ -30,3 +31,27 @@ export function fontName(raw: string): string {
   if (/\s/.test(s)) s = s.replace(/\s+(regular|book|roman|normal|medium|light|semibold|semi bold|bold)$/i, '')
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : raw
 }
+
+/**
+ * A typeface as a person would name it, for counting and labels: the readable
+ * name without the cut ("Inter Variable", "Saans VF" → Inter, Saans) or a
+ * licence note ("ABC Diatype Trial", "Test Untitled Sans"). Null when the
+ * value is not a typeface choice at all: junk, an icon font, or a system face.
+ */
+export function familyName(raw: string): string | null {
+  if (!raw || isNotAFont(raw) || isSystemFont(raw)) return null
+  let s = fontName(raw)
+  s = s.replace(/^test\s+/i, '')
+  for (let i = 0; i < 4; i++) {
+    s = s
+      .replace(/[\s-]+(variable|var|vf|web xl|webxl|web|trial|unlicensed|app|regular|book|buch|roman|normal|medium|light|thin|semibold|semi bold|bold|[1-9]00)$/i, '')
+      .replace(/(?<=[a-z]{3})variable$/i, '')
+      .trim()
+  }
+  s = s.replace(/-+$/, '').trim()
+  if (!s || isNotAFont(s) || isSystemFont(s)) return null
+  return s
+}
+
+/** One key for the spellings of one family: "Suisse Intl", "suisseIntl", "SuisseIntl". */
+export const familyKey = (name: string) => name.toLowerCase().replace(/[\s_-]+/g, '')

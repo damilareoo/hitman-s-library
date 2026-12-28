@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSql } from '@/lib/db'
-import { toHttps } from '@/lib/secure-url'
+import { cleanImageUrl } from '@/lib/secure-url'
 
 const sql = getSql()
 
@@ -85,9 +85,9 @@ export async function GET(req: NextRequest) {
         title: row.source_name,
         kind: row.kind || 'Unsorted',
         created_at: row.created_at,
-        screenshot_url: toHttps(row.screenshot_url),
-        mobile_screenshot_url: toHttps(row.mobile_screenshot_url),
-        thumbnail_url: toHttps(row.thumbnail_url),
+        screenshot_url: cleanImageUrl(row.screenshot_url),
+        mobile_screenshot_url: cleanImageUrl(row.mobile_screenshot_url),
+        thumbnail_url: cleanImageUrl(row.thumbnail_url),
         extraction_error: metadata.extraction_error ?? null,
         color_count: colorCounts.get(String(row.id)) ?? 0,
         type_count: typeCounts.get(String(row.id)) ?? 0,

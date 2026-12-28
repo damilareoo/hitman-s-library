@@ -4,6 +4,7 @@
 // measured, so anything written from it is true.
 import { fontName } from '@/lib/font-name'
 import { getSql } from '@/lib/db'
+import { liveCapture } from '@/lib/media'
 import { cleanTitle } from '@/lib/clean-title'
 import { siteSlug } from '@/lib/site-slug'
 import { nameColors } from '@/lib/tokens/roles'
@@ -53,7 +54,7 @@ export async function loadFeed(limit = 30): Promise<FeedItem[]> {
       url: s.source_url,
       kind: s.kind && s.kind !== UNSORTED ? displayKind(s.kind) : null,
       addedAt: new Date(s.created_at).toISOString(),
-      card: s.card ?? null,
+      card: liveCapture(s.card),
       colors: nameColors(colorsBy.get(s.id) ?? []).map(c => ({ role: c.role, hex: c.hex })),
       fonts: (fontsBy.get(s.id) ?? []).filter(f => !seen.has(f.family) && seen.add(f.family)),
     }

@@ -3,6 +3,7 @@
 import { SITE_HOST } from '@/lib/digest-email'
 import { bachsApiBase } from './config'
 import type { CheckoutUser } from './checkout'
+import type { Plan } from '@/data/price-groups'
 
 async function bachs<T>(path: string, body?: unknown): Promise<T> {
   const key = process.env.BACHS_API_KEY
@@ -18,14 +19,21 @@ async function bachs<T>(path: string, body?: unknown): Promise<T> {
   return json
 }
 
-/** A hosted checkout for one Pro product, tied to this member by metadata.user_id. */
-export async function createCheckout(productId: string, user: CheckoutUser): Promise<string> {
+/**
+ * A hosted checkout for one Pro product, tied to this member by metadata.user_id.
+ * The webhook reads the metadata back: on the subscription for monthly and
+ * yearly, on checkout.completed and collection.succeeded for lifetime.
+ */
+export async function createCheckout(productId: string, user: CheckoutUser, plan: Plan): Promise<string> {
   const s = await bachs<{ checkout_url?: string }>('/v1/checkout-sessions', {
     product_cart: [{ product_id: productId, quantity: 1 }],
     customer: { email: user.email, name: user.name?.trim() || user.email.split('@')[0] },
     billing_currency: 'USD',
-    // Bachs copies this onto the subscription; the webhook reads it back.
-    metadata: { user_id: user.id },
+    // Bachs copies this onto the subscription and the payment events. Only
+    // our server sets it, and every webhook is signed, so the webhook trusts it.
+    metadata: { user_id: user.id, plan, product_id: productId },
+    // Ours, for finding a payment in Bachs' dashboard; a retried checkout gets a new one.
+    reference: `hl-${plan}-${user.id}-${Date.now().toString(36)}`,
     success_url: `${SITE_HOST}/pro?welcome=1`,
     cancel_url: `${SITE_HOST}/pro`,
   })

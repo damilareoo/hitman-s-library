@@ -4,7 +4,6 @@ import { Nudges } from '@/components/nudge'
 import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { MotionProvider } from "@/components/motion-provider"
-import { SmoothScroll } from "@/components/smooth-scroll"
 import { ThemeProvider } from '@/components/theme-provider'
 import { SoundsProvider } from '@/contexts/sounds-context'
 import { SignInSheet } from '@/components/sign-in-sheet'
@@ -135,6 +134,9 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: `
               (function() {
+                // Scripts run: numbers that count up hold still until they do
+                // (components/count-up.tsx).
+                document.documentElement.classList.add('js');
                 const resizeObserverErr = /ResizeObserver loop/;
 
                 window.addEventListener('error', function(e) {
@@ -171,7 +173,6 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="theme">
           <MotionProvider>
             <SoundsProvider>
-              <SmoothScroll />
               <WebVitals />
               <NoWidows />
               {children}

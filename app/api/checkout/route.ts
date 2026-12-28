@@ -8,6 +8,8 @@ import { currentUser, problem, renewedCookies } from '@/lib/auth/request'
 import { getEntitlement } from '@/lib/pro/entitlement'
 import { hasLiveSubscription } from '@/lib/pro/live-subscription'
 import { checkRateLimit, clientIp, hashIp } from '@/lib/rate-limit'
+import { hasLifetime, lifetimeSeatsLeft } from '@/lib/pro/lifetime'
+import { getSql } from '@/lib/db'
 
 export async function POST(req: Request) {
   try {
@@ -19,6 +21,8 @@ export async function POST(req: Request) {
       },
       isPro: async u => (await getEntitlement(u)).pro,
       liveSubscription: hasLiveSubscription,
+      hasLifetime: u => hasLifetime(getSql(), u),
+      seatsLeft: () => lifetimeSeatsLeft(getSql()),
       products: () => bachsProducts(),
       createCheckout,
     })

@@ -6,7 +6,7 @@ import { ShieldWarning, LockSimple, Clock, FileDashed, WifiSlash, Warning, Arrow
 import { classifyExtractionError } from '@/lib/classify-extraction-error'
 import { getDomain } from '@/lib/get-domain'
 import { previewOrigin } from '@/lib/preview-origin'
-import { isOwnMedia } from '@/lib/media'
+import { optimized, BLUR_WIDTH } from '@/lib/preview-image'
 
 const ICONS = { ShieldWarning, LockSimple, Clock, FileDashed, WifiSlash, Warning }
 type PreviewMode = 'live' | 'screenshot' | 'mobile'
@@ -31,10 +31,8 @@ type PreviewMode = 'live' | 'screenshot' | 'mobile'
  * — served as text/plain, so the panel would show a broken image rather than
  * an unoptimized one.
  */
-function optimized(url: string, width: number): string {
-  if (!isOwnMedia(url)) return url
-  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`
-}
+// optimized() lives in lib/preview-image so the gallery can warm the exact
+// underlay URL on hover (the grid → site morph lands on it).
 /**
  * 640 and 1080 only. A full-page capture is tall enough that asking for 1200
  * or more puts the output over the optimizer's ceiling, and it answers with
@@ -43,8 +41,7 @@ function optimized(url: string, width: number): string {
  * of AVIF.
  */
 const WIDTHS = [640, 1080]
-/** The underlay only has to suggest the page through a 14px blur. */
-const BLUR_WIDTH = 640
+
 
 interface PreviewTabProps {
   siteUrl: string
@@ -266,7 +263,8 @@ export function PreviewTab({
 
   const stage = (content: ReactNode) => (
     <div className="relative flex-1 min-h-0 bg-background">
-      <div className="absolute inset-3 top-2 max-sm:inset-2 max-sm:top-2 rounded-[12px] max-sm:rounded-[10px] border border-edge overflow-hidden bg-muted">
+      {/* data-site-shot: where a card's screenshot lands when it opens this site (lib/site-transition). */}
+      <div data-site-shot className="absolute inset-3 top-2 max-sm:inset-2 max-sm:top-2 rounded-[12px] max-sm:rounded-[10px] border border-edge overflow-hidden bg-muted">
         {content}
       </div>
     </div>
@@ -297,7 +295,7 @@ export function PreviewTab({
       <div className="flex flex-col flex-1 min-h-0">
         {bar}
         {stage(
-          <div data-lenis-prevent className={`absolute inset-0 overflow-auto ${mode === 'mobile' && !fill ? 'flex justify-center' : ''}`}>
+          <div className={`scroll-contained absolute inset-0 overflow-auto ${mode === 'mobile' && !fill ? 'flex justify-center' : ''}`}>
             <img
               src={optimized(activeScreenshotUrl, 1080)}
               srcSet={WIDTHS.map(w => `${optimized(activeScreenshotUrl, w)} ${w}w`).join(', ')}

@@ -18,8 +18,9 @@ import { BTN, CARD } from '@/components/member-card'
 import { MENU } from '@/lib/motion'
 import { openedSites } from '@/lib/nudge'
 import { track } from '@/lib/analytics'
-import { useCheckout, type Interval } from '@/lib/bachs/use-checkout'
-import { DEFAULT_INTERVAL, PRICES } from '@/data/price-groups'
+import { useCheckout } from '@/lib/bachs/use-checkout'
+import { DEFAULT_PLAN, type Plan } from '@/data/price-groups'
+import { PlanPicker, PlanPrice, plansFor, useLifetimeSeats } from '@/components/plan-picker'
 import { PRO_OFFER_EVENT, type ProOfferDetail } from '@/lib/pro-offer'
 
 const NAME: Record<ProOfferDetail['surface'], string> = { refine: 'Refine', history: 'History', watch: 'redesign alerts' }
@@ -43,8 +44,12 @@ function placeFor(anchor: Element | null | undefined): Place {
 export function ProOfferHost() {
   const [offer, setOffer] = useState<ProOfferDetail | null>(null)
   const [place, setPlace] = useState<Place | null>(null)
-  const [interval, setInterval_] = useState<Interval>(DEFAULT_INTERVAL)
-  const { phase, open, pro } = useCheckout(offer?.surface ?? 'offer')
+  const [plan, setPlan] = useState<Plan>(DEFAULT_PLAN)
+  const { phase, soldOut, open, pro } = useCheckout(offer?.surface ?? 'offer')
+  // Read once, the first time the offer opens (edge-cached).
+  const seatsLeft = useLifetimeSeats(undefined, Boolean(offer))
+  const plans = plansFor(seatsLeft, soldOut)
+  useEffect(() => { if (!plans.includes(plan)) setPlan(DEFAULT_PLAN) }, [plans.length, plan]) // eslint-disable-line react-hooks/exhaustive-deps
   const pending = useRef<(() => void) | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const ids = useRef<number[]>([])
@@ -93,7 +98,6 @@ export function ProOfferHost() {
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown) }
   }, [offer, busy, close])
 
-  const save = Math.round((1 - PRICES.year / (PRICES.month * 12)) * 100)
   const name = offer ? NAME[offer.surface] : ''
 
   return (
@@ -125,20 +129,12 @@ export function ProOfferHost() {
               </p>
             </div>
             {!pro && (
-              <div className="flex items-end justify-between gap-3">
-                <p className="flex items-baseline gap-1">
-                  <span className="text-[22px] font-[640] tracking-[-0.03em] text-ink">${PRICES[interval] / 100}</span>
-                  <span className="text-[13px] text-ink-3">/ {interval === 'month' ? 'month' : 'year'}</span>
-                </p>
-                <div role="radiogroup" aria-label="Billing" className="flex gap-1.5 pb-0.5">
-                  {(['month', 'year'] as const).map(i => (
-                    <button key={i} type="button" role="radio" aria-checked={interval === i} onClick={() => setInterval_(i)} className={BTN.chip(interval === i)}>
-                      {i === 'month' ? 'Monthly' : `Yearly −${save}%`}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid gap-3">
+                <PlanPicker plan={plan} onChange={setPlan} plans={plans} />
+                <PlanPrice plan={plan} seatsLeft={seatsLeft} size={22} />
               </div>
             )}
+            {soldOut && !pro && <p role="status" className="text-[12.5px] text-ink-3">Lifetime just sold out. Yearly is still open.</p>}
             {phase === 'failed' && <p role="status" className="text-[12.5px] text-error-ink">Checkout didn&apos;t open. Try again.</p>}
           </div>
           <div className={CARD.foot}>
@@ -147,7 +143,7 @@ export function ProOfferHost() {
             ) : (
               <>
                 <button type="button" onClick={close} disabled={busy} className={CARD.footBtn}>Not now</button>
-                <button type="button" onClick={() => void open(interval)} disabled={busy} className={BTN.primary + ' ml-auto mr-1'}>
+                <button type="button" onClick={() => void open(plan)} disabled={busy} className={BTN.primary + ' ml-auto mr-1'}>
                   {phase === 'opening' ? 'Opening…' : phase === 'finishing' ? 'Finishing up…' : <>Get Pro <ArrowRight className="w-3.5 h-3.5" weight="bold" /></>}
                 </button>
               </>

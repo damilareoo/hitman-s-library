@@ -44,8 +44,16 @@ function useTuckedOnScroll(): boolean {
   const [tucked, setTucked] = useState(false)
   useEffect(() => {
     const last = new WeakMap<Element, number>()
+    // One read per frame, however many scroll events the frame brings.
+    let frame = 0
+    let pending: Element | null = null
     const onScroll = (e: Event) => {
-      const el = e.target instanceof Element ? e.target : document.scrollingElement
+      pending = e.target instanceof Element ? e.target : document.scrollingElement
+      if (!frame) frame = requestAnimationFrame(read)
+    }
+    const read = () => {
+      frame = 0
+      const el = pending
       if (!el) return
       const y = el.scrollTop
       const prev = last.get(el) ?? y
@@ -56,7 +64,7 @@ function useTuckedOnScroll(): boolean {
       setTucked(y > prev)
     }
     document.addEventListener('scroll', onScroll, { capture: true, passive: true })
-    return () => document.removeEventListener('scroll', onScroll, { capture: true })
+    return () => { cancelAnimationFrame(frame); document.removeEventListener('scroll', onScroll, { capture: true }) }
   }, [])
   return tucked
 }
@@ -78,6 +86,9 @@ export function SiteLinks({ hidden = false }: SiteLinksProps) {
         // On a phone this floats over cards, so it carries just enough ground
         // to stay readable against a screenshot.
         'bg-background/85 backdrop-blur-sm rounded-tr-[12px]',
+        // From xl it is a full-width bar over the grid: near-solid instead of
+        // frosted, so scrolling never re-blurs a row of screenshots behind it.
+        'xl:bg-background/95 xl:backdrop-blur-none',
         'border-t border-r border-edge xl:border-r-0 xl:rounded-tr-none',
         // Below xl there is no rail to sit beside, so the row becomes a
         // capsule centred where a thumb already is rather than a bar wedged
@@ -100,7 +111,7 @@ export function SiteLinks({ hidden = false }: SiteLinksProps) {
         <Link
           key={page.href}
           href={page.href}
-          className={(page.legal ? "max-sm:hidden " : "") + "shrink-0 relative text-meta text-ink-4 hover:text-ink transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 rounded-[5px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
+          className={(page.legal ? "max-sm:hidden " : "") + "shrink-0 relative text-meta text-ink-4 hover:text-ink transition-colors rounded-[5px] max-xl:px-3 max-xl:py-1.5 max-xl:rounded-full max-xl:hover:bg-muted after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']"}
         >
           {page.label}
         </Link>

@@ -18,11 +18,11 @@ export function TypeTab({ typography, extractionError }: { typography: Typograph
     return <TabEmptyState message="No typography extracted" extractionError={extractionError} />
   }
   return (
-    <div className="flex flex-col flex-1 min-h-0 overflow-y-auto" data-lenis-prevent>
+    <div className="scroll-contained flex flex-col flex-1 min-h-0 overflow-y-auto">
       {/* Same strip as the Colors tab: what this is on the left, how to read it on the right. */}
       <div className="sticky top-0 z-10 bg-background px-4 pt-3 pb-1 h-10 flex items-center justify-between gap-2 shrink-0">
         <span className="text-[12px] font-[500] text-ink-3">Fonts in use <span className="text-ink-4 tabular-nums">{typography.length}</span></span>
-        <span className="text-[12px] text-ink-4">Set in the face the live site used</span>
+        <span className="text-[12px] text-ink-4">Tap a name to copy its CSS</span>
       </div>
       <div className="px-4 pt-3 pb-6 flex flex-col">
         {typography.map((t, i) => (

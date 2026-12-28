@@ -286,7 +286,7 @@ Always compose from the tokens. Copy the class strings from
 
 | Variant | Size | Look |
 | --- | --- | --- |
-| `primary` | 32px, 13px/600 | Ink fill, `hover:opacity-90`, press `scale(.98)` |
+| `primary` | 32px, 13px/600 | Ink fill, `hover:opacity-90`, the global press |
 | `secondary` | 32px | `edge-strong` hairline, tint on hover |
 | `ghost` | 32px, 13px/500 | No border, `ink-3` to `ink` |
 | `primaryLg` / `secondaryLg` | 40px, 13.5px | Forms and full-width actions |
@@ -394,6 +394,10 @@ swatches 16px circles, kind `text-micro`. The whole card is one click target
 Hover: border to `edge-strong`, image `scale(1.015)` (fine pointers only).
 Selected: header tint, `border-foreground/25`, a 3px `outline-foreground/[0.07]`
 halo. Cards never scale on press: the border answers instead.
+Peek: on hover the swatches fan out 3px each (18ms stagger) and the one under
+the pointer grows to 1.25, so a palette reads without opening (fine pointers only).
+Hover intent (sound, detail prefetch, clip) waits 90ms of rest, so cards
+sliding under a still cursor while scrolling do nothing.
 
 ### States
 
@@ -415,11 +419,13 @@ Pro uses the same card as everything else; the mark is what sets it apart.
 
 | Part | Spec |
 | --- | --- |
-| Pro card (`pro-card.tsx`) | `CARD.shell`, 380 max, Sheet shadow. Head "Membership" / "Cancel any time" (an Active pill for members). `<ProMark />` in the visual slot. 20/630 promise, plain feature lines (13.5, ink-2, no icons), 26/640 price, Monthly/Yearly `BTN.chip` radiogroup, foot with refund + Terms left and `BTN.primary` right |
+| Pro page (`app/pro/page.tsx`) | Desktop (lg+): 1000 max, aligned with the bar; the membership card pinned in a 400 left column (sticky under the bar), the proof cards scrolling in the right column. Phones: one column up to 480, the card first, then the proof under a `CARD.label` |
+| Pro card (`pro-card.tsx`) | `CARD.shell`, Sheet shadow. Head "Membership" (an Active pill for members, Lifetime for lifetime). `<ProMark />` in the visual slot. 20/630 promise, then a three-way segmented radiogroup (Monthly / Yearly / Lifetime, Yearly selected first; `plan-picker.tsx` › `PlanPicker`) over one 26/640 price with one 12px ink-3 note on the right ("Save 19%", or "N of 100 left" / "First 100 members" for Lifetime). Lifetime leaves the switch once sold out. Arrow keys move the choice; amber focus ring. Then one quiet line ("Your site requests are reviewed first."). Foot: "Cancel any time" or "One payment" + Terms left, `BTN.primary` right. No feature list: the proof cards are the features |
+| Pro offer (`pro-offer.tsx`) | The same `PlanPicker` with a 22px price |
 | Pro mark (`pro-mark.tsx`) | A word in 3px squares on a 4px pitch, each a real library colour. Gathers, sorts in one sweep, rests. Hover lens, drag a square to copy it, replay on hover. `word` prop: "Pro" (default) or "404" |
 | Pro word (`pro-word.tsx`) | The header's Pro: the word in BDO Grotesk 760, washed with library colours once (900ms), then still |
 | AI tools card (`ai-tools-card.tsx`) | Tool chips, the snippet in a tinted 10px well with a copy `BTN.icon`, key rows on `edge-faint` hairlines, "New key" primary |
-| Sample cards (`pro-extras.tsx`) | `CARD` with "Pro" in the head in ink-4 (not amber), real library data in the body |
+| Proof cards (`pro-extras.tsx`) | One per feature, the head naming it, real library data in the body: Search by palette, font and contrast (`refine-demo.tsx`); Inside your AI tools (`ai-exchange.tsx`: a request in a tinted 10px well, the answer as a real site with its swatches and type; members get `ai-tools-card.tsx` here); Watch and History (`redesign-proof.tsx`); Monthly trends (`trends-proof.tsx`: accent families as share bars with a tick for the share before, and the rising face) |
 | Watch upsell (`watch-button.tsx`) | The "Pro, not yet" pattern: what it does, how to get it |
 
 Rules: one Pro signal per surface (the mark, a pill, or the PRO tag, never two).
@@ -463,7 +469,7 @@ secondary nav, one card centred, a head naming what happened, two ways out.
 
 | Pattern | Spec |
 | --- | --- |
-| Press | `scale(.97)` on every button and link, fine pointers only. Opt out with `data-no-press` |
+| Press | `scale(.97)` on every button, link and summary, fine pointers only, from one rule in `globals.css`. Opt out with `data-no-press`. Don't add `active:scale-*` or `transition-*` utilities: the global rule owns timing |
 | Popover (`MENU`) | In: opacity 0 to 1, `translateY(-4px) scale(.98)` to rest, 180ms. Out: `translateY(-2px) scale(.99)`, 120ms |
 | Sheet | In: `translateY(16px) scale(.98)`, 220ms `EASE`. Out: 120ms |
 | Side sheet | Spring: damping 38, stiffness 420, mass .8, from `translateX(24px)`. Out 160ms |
@@ -474,6 +480,9 @@ secondary nav, one card centred, a head naming what happened, two ways out.
 | Panel tab change | Content fades in 150ms, old content leaves at 0ms |
 | Site switch | Panel crossfade 120ms |
 | Theme switch | View transition: new theme as a circle from the click point, 360ms `EASE` |
+| Grid to site | View transition (`lib/site-transition.ts`): the card thumbnail morphs into the panel stage and back on close, 340ms `EASE`. Unsupported or reduced motion: instant |
+| Copy | Value copies in place: the label swaps to "Copied" (or the value) for 1.5s, one polite announcement, `playCopy`. `useCopy` + `CopyMark`; formats in `lib/copy.ts` |
+| Numbers arrive | `CountUp` / `DrawBar` (`components/count-up.tsx`): count or draw once when 60% in view, ease-out, reduced motion shows the final value |
 | Pro word | Colour wash across once, 900ms, then still. No hover motion |
 | Pro mark | Squares gather, sort in one sweep, then rest; hover lens; replay on hover |
 
@@ -492,13 +501,21 @@ secondary nav, one card centred, a head naming what happened, two ways out.
    still transition at `--dur-1`; transforms and keyframes stop. Every animated
    component must honour this.
 8. Popovers grow from their trigger: set `transformOrigin` to its corner.
+9. Scrolling is native. No smooth-scroll library and no scroll-linked work
+   on the main thread; scroll listeners are rAF-coalesced and passive. Anchor
+   jumps glide (`scroll-behavior: smooth`, off under reduced motion) and land
+   below the sticky header (`scroll-padding-top`). Nested scrollers use
+   `.scroll-contained` so they never chain into the page. The sticky header is
+   a solid fill, not a backdrop blur.
 
 ---
 
 ## 11. Sound
 
 Synthesised in Web Audio, very quiet, off until the visitor has interacted,
-toggled in the header (or the More menu). Each sound has one job.
+toggled in the header (or the More menu). Each sound has one job. The audio
+context (~170ms to create) is built in idle time after the first click or key;
+the hover sound never builds it.
 
 | Sound | Trigger | Shape |
 | --- | --- | --- |

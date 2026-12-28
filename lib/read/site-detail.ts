@@ -8,7 +8,7 @@ import type { NeonQueryFunction } from '@neondatabase/serverless'
 import { getSql } from '@/lib/db'
 import { getHistoriesByIds, type ExtractionSnapshot } from '@/lib/extraction-history'
 import { favoriteCounts } from '@/lib/taste'
-import { toHttps } from '@/lib/secure-url'
+import { cleanImageUrl } from '@/lib/secure-url'
 
 export interface SiteDetailDeps {
   sql: NeonQueryFunction<false, false>
@@ -98,8 +98,8 @@ export async function getSiteDetail(id: number, deps: SiteDetailDeps = defaultDe
     id: source.id,
     url: source.source_url,
     title: source.source_name,
-    screenshot_url: toHttps(screenshotUrl),
-    mobile_screenshot_url: toHttps(mobileScreenshotUrl),
+    screenshot_url: cleanImageUrl(screenshotUrl),
+    mobile_screenshot_url: cleanImageUrl(mobileScreenshotUrl),
     live_preview: source.live_preview,
     created_at: source.created_at,
     extraction_error: source.extraction_error ?? null,

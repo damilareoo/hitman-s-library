@@ -55,7 +55,11 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
         if (gone || !el.current || !window.turnstile) return
         id.current = window.turnstile.render(el.current, {
           sitekey: TURNSTILE_SITE_KEY,
+          // Invisible unless Cloudflare actually needs a click, and then in
+          // the page's own theme rather than a bright box on a dark page.
           appearance: 'interaction-only',
+          theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+          size: 'flexible',
           'refresh-expired': 'auto',
           callback: (t: string) => cb.current(t),
           'expired-callback': () => cb.current(null),

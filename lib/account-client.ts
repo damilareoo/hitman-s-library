@@ -17,7 +17,8 @@ export const ACCOUNT_EVENT = 'hl:account-changed'
 export interface AccountUser { email: string; name: string | null; avatar: string | null; memberNo: number; since: string; google: boolean }
 /** What each free try was spent on: the Refine query, or a site id for History and Watch. */
 export type Tries = Partial<Record<'refine' | 'history' | 'watch', string>>
-type State = { status: 'loading' | 'signed-out' | 'signed-in'; user: AccountUser | null; pro?: boolean; watching?: number[]; tries?: Tries }
+/** lifetime: Pro by a founding lifetime payment. billing: a subscription Bachs still bills (managed in its portal). */
+type State = { status: 'loading' | 'signed-out' | 'signed-in'; user: AccountUser | null; pro?: boolean; lifetime?: boolean; billing?: boolean; watching?: number[]; tries?: Tries }
 
 const LOADING: State = { status: 'loading', user: null }
 let state: State = LOADING
@@ -86,7 +87,7 @@ async function load() {
   if (!signedInHint()) return set({ status: 'signed-out', user: null })
   const body = await fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()).catch(() => ({ user: null }))
   if (!body.user) return set({ status: 'signed-out', user: null })
-  set({ status: 'signed-in', user: body.user, pro: Boolean(body.pro), watching: Array.isArray(body.watching) ? body.watching : [], tries: body.tries && typeof body.tries === 'object' ? body.tries : {} })
+  set({ status: 'signed-in', user: body.user, pro: Boolean(body.pro), lifetime: Boolean(body.lifetime), billing: Boolean(body.billing), watching: Array.isArray(body.watching) ? body.watching : [], tries: body.tries && typeof body.tries === 'object' ? body.tries : {} })
   await sync()
 }
 
