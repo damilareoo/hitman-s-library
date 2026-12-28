@@ -286,7 +286,7 @@ Always compose from the tokens. Copy the class strings from
 
 | Variant | Size | Look |
 | --- | --- | --- |
-| `primary` | 32px, 13px/600 | Ink fill, `hover:opacity-90`, press `scale(.98)` |
+| `primary` | 32px, 13px/600 | Ink fill, `hover:opacity-90`, the global press |
 | `secondary` | 32px | `edge-strong` hairline, tint on hover |
 | `ghost` | 32px, 13px/500 | No border, `ink-3` to `ink` |
 | `primaryLg` / `secondaryLg` | 40px, 13.5px | Forms and full-width actions |
@@ -394,6 +394,10 @@ swatches 16px circles, kind `text-micro`. The whole card is one click target
 Hover: border to `edge-strong`, image `scale(1.015)` (fine pointers only).
 Selected: header tint, `border-foreground/25`, a 3px `outline-foreground/[0.07]`
 halo. Cards never scale on press: the border answers instead.
+Peek: on hover the swatches fan out 3px each (18ms stagger) and the one under
+the pointer grows to 1.25, so a palette reads without opening (fine pointers only).
+Hover intent (sound, detail prefetch, clip) waits 90ms of rest, so cards
+sliding under a still cursor while scrolling do nothing.
 
 ### States
 
@@ -463,7 +467,7 @@ secondary nav, one card centred, a head naming what happened, two ways out.
 
 | Pattern | Spec |
 | --- | --- |
-| Press | `scale(.97)` on every button and link, fine pointers only. Opt out with `data-no-press` |
+| Press | `scale(.97)` on every button, link and summary, fine pointers only, from one rule in `globals.css`. Opt out with `data-no-press`. Don't add `active:scale-*` or `transition-*` utilities: the global rule owns timing |
 | Popover (`MENU`) | In: opacity 0 to 1, `translateY(-4px) scale(.98)` to rest, 180ms. Out: `translateY(-2px) scale(.99)`, 120ms |
 | Sheet | In: `translateY(16px) scale(.98)`, 220ms `EASE`. Out: 120ms |
 | Side sheet | Spring: damping 38, stiffness 420, mass .8, from `translateX(24px)`. Out 160ms |
@@ -474,6 +478,9 @@ secondary nav, one card centred, a head naming what happened, two ways out.
 | Panel tab change | Content fades in 150ms, old content leaves at 0ms |
 | Site switch | Panel crossfade 120ms |
 | Theme switch | View transition: new theme as a circle from the click point, 360ms `EASE` |
+| Grid to site | View transition (`lib/site-transition.ts`): the card thumbnail morphs into the panel stage and back on close, 340ms `EASE`. Unsupported or reduced motion: instant |
+| Copy | Value copies in place: the label swaps to "Copied" (or the value) for 1.5s, one polite announcement, `playCopy`. `useCopy` + `CopyMark`; formats in `lib/copy.ts` |
+| Numbers arrive | `CountUp` / `DrawBar` (`components/count-up.tsx`): count or draw once when 60% in view, ease-out, reduced motion shows the final value |
 | Pro word | Colour wash across once, 900ms, then still. No hover motion |
 | Pro mark | Squares gather, sort in one sweep, then rest; hover lens; replay on hover |
 
@@ -492,13 +499,21 @@ secondary nav, one card centred, a head naming what happened, two ways out.
    still transition at `--dur-1`; transforms and keyframes stop. Every animated
    component must honour this.
 8. Popovers grow from their trigger: set `transformOrigin` to its corner.
+9. Scrolling is native. No smooth-scroll library and no scroll-linked work
+   on the main thread; scroll listeners are rAF-coalesced and passive. Anchor
+   jumps glide (`scroll-behavior: smooth`, off under reduced motion) and land
+   below the sticky header (`scroll-padding-top`). Nested scrollers use
+   `.scroll-contained` so they never chain into the page. The sticky header is
+   a solid fill, not a backdrop blur.
 
 ---
 
 ## 11. Sound
 
 Synthesised in Web Audio, very quiet, off until the visitor has interacted,
-toggled in the header (or the More menu). Each sound has one job.
+toggled in the header (or the More menu). Each sound has one job. The audio
+context (~170ms to create) is built in idle time after the first click or key;
+the hover sound never builds it.
 
 | Sound | Trigger | Shape |
 | --- | --- | --- |

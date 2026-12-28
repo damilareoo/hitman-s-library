@@ -186,7 +186,7 @@ export function SiteDetailPanel({ variant = 'desktop', sourceId, metadata, initi
   }
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div data-detail className="flex flex-col h-full bg-background">
       {/* Header */}
       <div
         className="flex items-center gap-3 px-4 py-3 flex-shrink-0 bg-foreground/[0.025] border-b border-edge"

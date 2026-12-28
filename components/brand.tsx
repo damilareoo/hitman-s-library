@@ -73,7 +73,7 @@ export function Brand() {
         onTouchCancel={cancelPress}
         aria-label="Hitman's Library, home"
         title="Hitman's Library"
-        className="relative flex items-center justify-center w-8 h-8 rounded-[10px] text-foreground hover:bg-muted/60 active:scale-[0.98] transition-[background-color,transform] duration-[var(--dur-2)] ease-[var(--ease-sig)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25 after:absolute after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
+        className="relative flex items-center justify-center w-8 h-8 rounded-[10px] text-foreground hover:bg-muted/60 transition-[background-color,transform] duration-[var(--dur-2)] ease-[var(--ease-sig)] after:absolute after:left-1/2 after:top-1/2 after:h-11 after:w-11 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']"
       >
         <Mark className="w-6 h-6 shrink-0" />
       </Link>
@@ -89,7 +89,7 @@ export function Brand() {
             type="button"
             role="menuitem"
             onClick={onCopy}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-bodytext text-ink-2 hover:text-ink hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25"
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-bodytext text-ink-2 hover:text-ink hover:bg-muted transition-colors"
           >
             {copied
               ? <><Check className="w-3.5 h-3.5 shrink-0" weight="bold" /> Copied</>
@@ -100,7 +100,7 @@ export function Brand() {
             type="button"
             role="menuitem"
             onClick={() => { downloadMarkSvg(); setOpen(false) }}
-            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-bodytext text-ink-2 hover:text-ink hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/25"
+            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-[6px] text-bodytext text-ink-2 hover:text-ink hover:bg-muted transition-colors"
           >
             <DownloadSimple className="w-3.5 h-3.5 shrink-0" weight="bold" />
             Download SVG

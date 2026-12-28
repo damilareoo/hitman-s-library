@@ -51,6 +51,9 @@ interface DesignCardProps {
   onColorClick?: (hex: string) => void
 }
 
+/** How long the pointer rests on a card before hover intent fires. */
+const HOVER_DWELL_MS = 90
+
 export function DesignCard({ design, index, isSelected, onClick, onHover, onTagClick, hasAnimated, isFavorite = false, onToggleFavorite, onColorClick }: DesignCardProps) {
   const [imgSrc, setImgSrc] = useState<string | null>(design.thumbnail_url ?? null)
   // 'ssr': rendered on the server, shown as it streams in — never hidden
@@ -65,6 +68,9 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
   // bytes load on first paint — the URL rides in the card data (~100 bytes)
   // and the network starts on hover. Honors reduced-motion by staying still.
   const [playing, setPlaying] = useState(false)
+  const dwell = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(dwell.current), [])
+  const intent = () => { dwell.current = undefined; onHover(); if (design.motion_clip_url) setPlaying(true) }
   const reduceMotion = typeof window !== 'undefined'
     && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const showClip = playing && !reduceMotion && Boolean(design.motion_clip_url)
@@ -111,9 +117,22 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
       animate={hasAnimated ? { opacity: 1, transform: 'translateY(0px)' } : 'show'}
       transition={hasAnimated ? { duration: DUR.color, ease: EASE } : undefined}
       exit={{ opacity: 0, transition: { duration: DUR.exit } }}
-      onHoverStart={() => { onHover(); if (design.motion_clip_url) setPlaying(true) }}
-      onHoverEnd={() => setPlaying(false)}
-      style={{ contain: 'layout paint style', ...(cssEnter ? { ['--i' as string]: Math.min(index, 31) } : null) }}
+      // Hover intent waits for the pointer to settle. Cards sliding under a
+      // resting cursor while scrolling used to fire the sound, a detail fetch,
+      // an image decode and a video each, which stalled the scroll.
+      // A press before the dwell ends fires it at once, so a quick click still
+      // warms the panel image the open morph lands on.
+      onHoverStart={() => {
+        clearTimeout(dwell.current)
+        dwell.current = setTimeout(intent, HOVER_DWELL_MS)
+      }}
+      onHoverEnd={() => { clearTimeout(dwell.current); dwell.current = undefined; setPlaying(false) }}
+      onPointerDown={() => { if (dwell.current !== undefined) { clearTimeout(dwell.current); intent() } }}
+      // Cards off screen are not laid out or painted at all until they come
+      // near (content-visibility), so a new page of 32 landing below the fold
+      // costs almost nothing mid-scroll. `auto` remembers each card's real
+      // height once seen, so scrolling back never shifts.
+      style={{ contain: 'layout paint style', contentVisibility: 'auto', containIntrinsicSize: 'auto 330px', ...(cssEnter ? { ['--i' as string]: Math.min(index, 31) } : null) }}
       // :active propagates from the title button, so pressing anywhere in the
       // card lights the border. A card is too large to scale — that reads as
       // cheap — so the press registers in the card's own language instead.
@@ -132,8 +151,9 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
           : 'border-edge outline-transparent hover:border-edge-strong active:border-foreground/30')
       }
     >
-      {/* Screenshot */}
-      <div className="relative overflow-hidden bg-muted aspect-[16/10]">
+      {/* Screenshot. data-shot: the picture that grows into the panel when
+          this card opens (lib/site-transition). */}
+      <div data-shot={design.id} className="relative overflow-hidden bg-muted aspect-[16/10]">
         {(imgStatus === 'loading' || imgStatus === 'ssr') && (
           <div className="absolute inset-0 bg-muted animate-pulse" />
         )}
@@ -207,7 +227,7 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
               // Its hit area is the whole card, so scaling it would scale
               // nothing visible. The card border carries the press instead.
               data-no-press
-              className="text-left w-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 rounded-[12px] after:absolute after:inset-0 after:content-['']"
+              className="text-left w-full focus-visible:outline-none rounded-[12px] after:absolute after:inset-0 after:content-['']"
             >
               {/* No `block` here — it and line-clamp-1 both set display, and
                   block won, so the clamp never applied and titles ran to 2+
@@ -237,7 +257,7 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
               aria-pressed={isFavorite}
               aria-label={isFavorite ? `Remove ${label} from favorites` : `Favorite ${label}`}
               title={isFavorite ? 'Favorited' : 'Favorite'}
-              className="relative z-10 shrink-0 -mt-0.5 -mr-1 w-7 h-7 flex items-center justify-center rounded-[10px] text-ink-4 group-hover:text-ink-2 hover:!text-ink hover:bg-foreground/[0.05] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 before:absolute before:-inset-2 before:content-['']"
+              className="relative z-10 shrink-0 -mt-0.5 -mr-1 w-7 h-7 flex items-center justify-center rounded-[10px] text-ink-4 group-hover:text-ink-2 hover:!text-ink hover:bg-foreground/[0.05] transition-colors before:absolute before:-inset-2 before:content-['']"
             >
               <Heart className="w-3.5 h-3.5" weight={isFavorite ? 'fill' : 'bold'} />
             </button>
@@ -253,7 +273,7 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
             // 44px without growing the hover fill or the focus ring. It stops
             // short of the screenshot above and the palette row below, so the
             // card's own click target loses nothing but the 8px gutter.
-            className="relative z-10 shrink-0 -mt-0.5 -mr-1 w-7 h-7 flex items-center justify-center rounded-[10px] text-ink-4 group-hover:text-ink-2 hover:!text-ink hover:bg-foreground/[0.05] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40 before:absolute before:-inset-2 before:content-['']"
+            className="relative z-10 shrink-0 -mt-0.5 -mr-1 w-7 h-7 flex items-center justify-center rounded-[10px] text-ink-4 group-hover:text-ink-2 hover:!text-ink hover:bg-foreground/[0.05] transition-colors before:absolute before:-inset-2 before:content-['']"
           >
             <ArrowUpRight className="w-3.5 h-3.5" weight="bold" />
           </a>
@@ -277,8 +297,9 @@ export function DesignCard({ design, index, isSelected, onClick, onHover, onTagC
                   // The ::before widens the touch target without growing the
                   // row; neighbors' targets overlap slightly, and the panel's
                   // Colors tab is the precise surface on a thumb.
-                  className="relative before:absolute before:-inset-1 before:content-[''] w-4 h-4 rounded-full border border-black/[0.06] dark:border-white/[0.22] transition-transform duration-[var(--dur-1)] ease-[var(--ease-hover)] hover:scale-[1.25] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/40"
-                  style={{ backgroundColor: color }}
+                  // Hovering the card fans the palette out (globals.css › CARD PEEK).
+                  className="peek-swatch relative before:absolute before:-inset-1 before:content-[''] w-4 h-4 rounded-full border border-black/[0.06] dark:border-white/[0.22]"
+                  style={{ backgroundColor: color, ['--k' as string]: i }}
                 />
               ))}
             </div>

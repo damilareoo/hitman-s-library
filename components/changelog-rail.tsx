@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { MonthGroup } from '@/data/changelog'
 
 interface ChangelogRailProps {
@@ -12,6 +12,58 @@ function formatDate(iso: string) {
     month: 'short', day: 'numeric', timeZone: 'UTC',
   })
 }
+
+type Jump = (index: number, smooth: boolean) => void
+
+/**
+ * Module-level and memoised. They used to be declared inside the rail, which
+ * made each one a new component type on every render: every scroll frame that
+ * moved the active release unmounted and remounted all of the rail's dots
+ * (hundreds of milliseconds of work mid-scroll, and keyboard focus on a dot
+ * was thrown away each time). Now only the two dots whose state changed render.
+ */
+const Dot = memo(function Dot({ release, active, onJump }: { release: MonthGroup['releases'][number]; active: boolean; onJump: Jump }) {
+  return (
+    <button
+      data-dot-index={release.index}
+      onClick={() => onJump(release.index, true)}
+      title={`${formatDate(release.date)} — ${release.title}`}
+      aria-label={`${formatDate(release.date)}, ${release.title}`}
+      aria-current={active ? 'true' : undefined}
+      // A 5px dot is smaller than any finger or hurried cursor. The
+      // pseudo-element carries the hit area so the rail keeps its drawn
+      // size and gains a usable one.
+      className="relative w-[5px] h-[5px] grid place-items-center shrink-0 before:absolute before:-inset-y-[9px] before:-inset-x-[2px] before:content-[''] group touch-none"
+    >
+      {/* Drawn at 5px and scaled down when idle: a transform, so the dot
+          changing on every scroll step never asks for layout. */}
+      <span
+        className={[
+          'w-[5px] h-[5px] rounded-full transition-[transform,background-color] duration-[var(--dur-2)] ease-[var(--ease-sig)]',
+          active ? 'bg-foreground' : 'scale-[0.6] bg-ink-3 group-hover:bg-ink-2',
+        ].join(' ')}
+      />
+    </button>
+  )
+})
+
+const MonthLabel = memo(function MonthLabel({ month, active, onJump }: { month: MonthGroup; active: boolean; onJump: Jump }) {
+  return (
+    <button
+      onClick={() => onJump(month.releases[0].index, true)}
+      className={[
+        'relative text-micro shrink-0 rounded-[5px]',
+        // Ten-pixel type is a ten-pixel target. The overlay gives the label
+        // the same reach the dots beside it already have, without changing
+        // how tightly the rail is drawn.
+        "after:absolute after:left-1/2 after:top-1/2 after:h-9 after:w-[calc(100%+12px)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
+        active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
+      ].join(' ')}
+    >
+      {month.label}
+    </button>
+  )
+})
 
 /** Where in the viewport a release counts as the one being read. */
 const READING_LINE = 96
@@ -169,51 +221,6 @@ export function ChangelogRail({ months }: ChangelogRailProps) {
     active?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' })
   }, [activeIndex, activeMonth?.id])
 
-  function Dot({ release }: { release: MonthGroup['releases'][number] }) {
-    const isActive = release.index === activeIndex
-    return (
-      <button
-        data-dot-index={release.index}
-        onClick={() => scrollToRelease(release.index, true)}
-        title={`${formatDate(release.date)} — ${release.title}`}
-        aria-label={`${formatDate(release.date)}, ${release.title}`}
-        aria-current={isActive ? 'true' : undefined}
-        // A 5px dot is smaller than any finger or hurried cursor. The
-        // pseudo-element carries the hit area so the rail keeps its drawn
-        // size and gains a usable one.
-        className="relative w-[5px] h-[5px] grid place-items-center shrink-0 before:absolute before:-inset-y-[9px] before:-inset-x-[2px] before:content-[''] focus-visible:outline-none group touch-none"
-      >
-        <span
-          className={[
-            'rounded-full transition-[width,height,background-color] duration-[var(--dur-2)] ease-[var(--ease-sig)]',
-            isActive
-              ? 'w-[5px] h-[5px] bg-foreground'
-              : 'w-[3px] h-[3px] bg-ink-3 group-hover:bg-ink-2',
-          ].join(' ')}
-        />
-      </button>
-    )
-  }
-
-  function MonthLabel({ month, active }: { month: MonthGroup; active: boolean }) {
-    return (
-      <button
-        onClick={() => scrollToRelease(month.releases[0].index, true)}
-        className={[
-          'relative text-micro shrink-0 transition-colors duration-[var(--dur-2)] ease-[var(--ease-sig)]',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pro rounded-[5px]',
-          // Ten-pixel type is a ten-pixel target. The overlay gives the label
-          // the same reach the dots beside it already have, without changing
-          // how tightly the rail is drawn.
-          "after:absolute after:left-1/2 after:top-1/2 after:h-9 after:w-[calc(100%+12px)] after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']",
-          active ? 'text-ink' : 'text-ink-3 hover:text-ink-2',
-        ].join(' ')}
-      >
-        {month.label}
-      </button>
-    )
-  }
-
   const scrubHandlers = {
     onPointerDown: beginScrub,
     onPointerMove: moveScrub,
@@ -239,9 +246,9 @@ export function ChangelogRail({ months }: ChangelogRailProps) {
       >
         {months.map(month => (
           <div key={month.id} data-month-id={month.id} className="flex items-center gap-2 shrink-0">
-            <MonthLabel month={month} active={activeMonth?.id === month.id} />
+            <MonthLabel month={month} active={activeMonth?.id === month.id} onJump={scrollToRelease} />
             <div className="flex items-center gap-[3px]">
-              {month.releases.map(r => <Dot key={r.index} release={r} />)}
+              {month.releases.map(r => <Dot key={r.index} release={r} active={r.index === activeIndex} onJump={scrollToRelease} />)}
             </div>
           </div>
         ))}
@@ -280,11 +287,11 @@ export function ChangelogRail({ months }: ChangelogRailProps) {
           return (
             <div key={month.id} className="flex items-center gap-2">
               <span className="w-8 text-left shrink-0">
-                <MonthLabel month={month} active={isActiveMonth} />
+                <MonthLabel month={month} active={isActiveMonth} onJump={scrollToRelease} />
               </span>
 
               <div className="flex items-center gap-[1px]">
-                {month.releases.map(r => <Dot key={r.index} release={r} />)}
+                {month.releases.map(r => <Dot key={r.index} release={r} active={r.index === activeIndex} onJump={scrollToRelease} />)}
               </div>
 
               <span

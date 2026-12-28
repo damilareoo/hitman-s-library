@@ -2,6 +2,9 @@
 import { fontName } from '@/lib/font-name'
 
 import { useEffect, useState } from 'react'
+import { CopyMark } from './copy-mark'
+import { fontFamilyLine } from '@/lib/copy'
+import { useCopy } from '@/lib/use-copied'
 
 interface TypographyRow {
   font_family: string
@@ -109,15 +112,19 @@ export function TypeSpecimenCard({ typography, index }: { typography: Typography
   }, [typography.google_fonts_url, typography.font_family, weight])
 
   const provider = typography.google_fonts_url ? providerOf(typography.google_fonts_url) : null
+  const name = fontName(typography.font_family)
+  const line = fontFamilyLine(typography.font_family, typography.role)
+  const { copiedId, copy } = useCopy()
 
   return (
     <div
-      className={index > 0 ? 'mt-9' : undefined}
+      className={'group ' + (index > 0 ? 'mt-9' : '')}
       style={{ opacity: 0, animation: `fade-in-up 0.2s var(--ease-sig) ${index * 40}ms both` }}
     >
       {/* The name set in itself is the whole specimen. The attribution sits
           inline on the name line, in the UI voice, and only when the stylesheet
-          URL proves a provider — the directory pattern, minus the guessing. */}
+          URL proves a provider — the directory pattern, minus the guessing.
+          The name copies its CSS: font-family with a fallback for its role. */}
       <p
         className="m-0 break-words"
         style={{
@@ -129,7 +136,18 @@ export function TypeSpecimenCard({ typography, index }: { typography: Typography
           color: 'var(--foreground)',
         }}
       >
-        {fontName(typography.font_family)}
+        <button
+          type="button"
+          onClick={() => copy('name', line, `${name} font-family`)}
+          title={`Copy ${line}`}
+          aria-label={`${name}. Copy its font-family`}
+          // Large type does not want the site-wide press scale (it shifts the
+          // line); it dims for the press instead.
+          data-no-press
+          className="text-left [font:inherit] [letter-spacing:inherit] rounded-[6px] decoration-[0.06em] underline-offset-[0.14em] decoration-transparent hover:decoration-edge-strong underline active:opacity-70"
+        >
+          {name}
+        </button>
         {provider && (
           <span className="font-sans text-[14px] tracking-[0.01em] text-ink-4">
             {' '}by{' '}
@@ -137,7 +155,7 @@ export function TypeSpecimenCard({ typography, index }: { typography: Typography
               href={typography.google_fonts_url!}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-ink-3 hover:text-ink no-underline hover:underline transition-colors"
+              className="text-ink-3 hover:text-ink no-underline hover:underline"
             >
               {provider}
             </a>
@@ -145,11 +163,21 @@ export function TypeSpecimenCard({ typography, index }: { typography: Typography
         )}
       </p>
 
-      {/* Rendering a fallback while naming the real face is a quiet lie,
-          and the reader has no way to tell from the shapes alone. */}
-      {state === 'unavailable' && (
-        <p className="m-0 mt-1.5 font-sans text-[12px] text-ink-4">shown in a fallback</p>
-      )}
+      {/* One quiet line under the name: the copy answer in place, and the
+          fallback note when the face did not load. Its height is fixed, so
+          neither ever moves the specimen below. */}
+      <div className="mt-1.5 h-[18px] flex items-center gap-2 font-sans text-[12px] text-ink-4">
+        {/* Rendering a fallback while naming the real face is a quiet lie,
+            and the reader has no way to tell from the shapes alone. */}
+        {state === 'unavailable' && <span>shown in a fallback</span>}
+        <CopyMark
+          copied={copiedId === 'name'}
+          idle="Copy font-family"
+          done={line}
+          align="start"
+          className="text-[12px] text-ink-4 flex-1"
+        />
+      </div>
     </div>
   )
 }

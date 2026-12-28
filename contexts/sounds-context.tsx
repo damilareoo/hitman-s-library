@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useCallback, useRef } from 'react'
+import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react'
 
 interface SoundsContextValue {
   enabled: boolean
@@ -31,11 +31,32 @@ export function SoundsProvider({ children }: { children: React.ReactNode }) {
   const ctxRef = useRef<AudioContext | null>(null)
   const [enabled, setEnabled] = useState(true)
 
-  function ac(): AudioContext | null {
+  // Creating an AudioContext blocks the main thread for ~150-200ms. Done on
+  // the first hover it froze the grid mid-scroll, so it is made once, in idle
+  // time, right after the visitor first clicks or types (browsers only allow
+  // audio after that anyway).
+  useEffect(() => {
+    const warm = () => {
+      const make = () => { try { ctxRef.current ??= new AudioContext() } catch {} }
+      if ('requestIdleCallback' in window) requestIdleCallback(make, { timeout: 2000 })
+      else setTimeout(make, 200)
+    }
+    window.addEventListener('pointerdown', warm, { once: true, capture: true, passive: true })
+    window.addEventListener('keydown', warm, { once: true, capture: true })
+    return () => {
+      window.removeEventListener('pointerdown', warm, { capture: true })
+      window.removeEventListener('keydown', warm, { capture: true })
+    }
+  }, [])
+
+  // `create: false` (hover) never pays for building the context; it stays
+  // silent until the idle warm-up above has made one.
+  function ac(create = true): AudioContext | null {
     if (typeof window === 'undefined') return null
     // Browsers only let audio start after the visitor has clicked or typed on
     // the page; before that a hover sound would just log a warning. Stay quiet.
     if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null
+    if (!ctxRef.current && !create) return null
     try {
       if (!ctxRef.current) ctxRef.current = new AudioContext()
       if (ctxRef.current.state === 'suspended') ctxRef.current.resume()
@@ -45,9 +66,9 @@ export function SoundsProvider({ children }: { children: React.ReactNode }) {
 
   function tone(
     freq: number, endFreq: number, duration: number, vol: number,
-    type: OscillatorType = 'sine', delayStart = 0, attackTime = 0.003
+    type: OscillatorType = 'sine', delayStart = 0, attackTime = 0.003, create = true
   ) {
-    const a = ac()
+    const a = ac(create)
     if (!a) return
     try {
       const osc = a.createOscillator()
@@ -70,7 +91,7 @@ export function SoundsProvider({ children }: { children: React.ReactNode }) {
   // Ultra-subtle breath — triangle wave, very short, barely perceptible
   const playHover = useCallback(() => {
     if (!enabled) return
-    tone(NOTE.A5, NOTE.G4, 0.04, 0.006, 'triangle')
+    tone(NOTE.A5, NOTE.G4, 0.04, 0.006, 'triangle', 0, 0.003, false)
   }, [enabled])
 
   // Pluck — two layered tones (perfect 5th), like touching a string

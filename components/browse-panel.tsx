@@ -245,7 +245,7 @@ export function BrowsePanel({
                 <kbd className={`${KBD} max-md:hidden`}>esc</kbd>
               </div>
 
-              <div ref={listRef} data-lenis-prevent className="flex-1 min-h-0 overflow-y-auto p-1.5">
+              <div ref={listRef} className="scroll-contained flex-1 min-h-0 overflow-y-auto p-1.5">
                 {searching ? (
                   failed ? (
                     <div className="px-4 py-7 text-center">
