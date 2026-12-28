@@ -8,6 +8,7 @@ const t: Trends = {
   recentCount: 20, earlierCount: 200,
   serif: { recent: 0.2, earlier: 0.1 }, dark: { recent: 0.4, earlier: 0.3 },
   fonts: [row('Inter', 6, 80), row('Fragment Mono', 3, 4), row('Doto', 1, 0)],
+  census: { recent: [], earlier: [] }, firstAt: null,
   hues: [row('Neutral', 0.4, 0.4), row('Red', 0.28, 0.13, '#d9412b'), row('Blue', 0.22, 0.25, '#2f6be0'), row('Teal', 0.1, 0.05, null), row('Yellow', 0.17, 0.1, '#e2b52a')],
 }
 
