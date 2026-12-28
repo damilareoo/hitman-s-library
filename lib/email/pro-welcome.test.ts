@@ -24,3 +24,12 @@ describe('proWelcomeEmail', () => {
     expect(proWelcomeEmail({ name: '', memberNo: 1, swatches: [] }).html).toContain('/email/pro-h030.gif')
   })
 })
+
+describe('proWelcomeEmail: lifetime', () => {
+  test('says nothing renews, and offers no subscription to manage', () => {
+    const m = proWelcomeEmail({ name: 'Ada', memberNo: 7, swatches: [], lifetime: true })
+    expect(m.text).toContain('One payment, nothing renews')
+    expect(m.text).not.toContain('Manage your subscription')
+    expect(m.html).not.toContain('Manage or cancel')
+  })
+})

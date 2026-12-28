@@ -20,18 +20,18 @@ export function ProSection() {
     <Section id="pro" n="15" title="Pro" lede="Pro speaks in the same card as everything else. What sets it apart is the mark: the word built from real library colours. Amber marks Pro and nothing else.">
       <div className="grid sm:grid-cols-2 gap-4 items-start">
         <Specimen name="Pro card · real" file="pro-card.tsx" stage="stretch">
-          <div className="w-full flex justify-center"><ProCard preview /></div>
+          <div className="w-full max-w-[400px] mx-auto"><ProCard preview /></div>
         </Specimen>
         <Rows head={['Part', 'Spec', 'Rule']} rows={[
-          ['Shell', 'CARD.shell · 380 max · Sheet shadow', 'Centred; fills the first screen on /pro'],
-          ['Head', 'Membership · “Cancel any time”', 'Becomes an Active pill for members'],
+          ['Shell', 'CARD.shell · 400 column · Sheet shadow', 'Pinned left on desktop /pro; first on phones'],
+          ['Head', 'Membership', 'An Active pill for members, Lifetime for lifetime'],
           ['Mark', '<ProMark />', 'The visual slot. No Pro pill beside it'],
           ['Title', '20 / 630 · text-balance', 'One promise, one line'],
-          ['Features', '13.5 · ink-2 · no icons', 'Plain lines; the words carry it'],
-          ['Price', '26 / 640 + 13 ink-3', 'One price, US dollars'],
-          ['Billing', 'BTN.chip radiogroup', 'Monthly / Yearly −N%'],
-          ['Foot', 'Refund · Terms left, BTN.primary right', 'Opening… / Finishing up… while busy'],
-          ['Below', '12.5 ink-4 line + CaretDown link', 'Says there is more under the fold'],
+          ['Plan', 'Segmented radiogroup (plan-picker.tsx)', 'Monthly / Yearly / Lifetime; Yearly first. Lifetime goes when sold out'],
+          ['Price', '26 / 640 + 13 ink-3; 12 ink-3 note right', 'One price. Note: Save 19%, or N of 100 left for Lifetime'],
+          ['Line', '12.5 ink-3', 'Your site requests are reviewed first'],
+          ['Foot', '“Cancel any time” or “One payment” · Terms left, BTN.primary right', 'Opening… / Finishing up… while busy'],
+          ['Below', '12.5 ink-4 line', 'Browsing, hearts and sets stay free'],
         ]} />
       </div>
 

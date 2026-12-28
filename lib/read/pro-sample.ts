@@ -8,6 +8,7 @@ import { driftBetween, isConfirmedRedesign } from '@/lib/drift'
 import { liveCapture } from '@/lib/media'
 import { fontName } from '@/lib/font-name'
 import { trendsCached } from '@/lib/trends/load'
+import { isSystemFont, type Trends } from '@/lib/trends/compute'
 import { strongestFinding } from '@/lib/email/trends-briefing'
 import { searchIndexCached } from '@/lib/search/load'
 import { searchIndex } from '@/lib/search/search'
@@ -17,7 +18,8 @@ import { siteName } from '@/lib/short-name'
 import { DEMO_COLOURS } from '@/lib/search/demo-colours'
 
 
-export interface DemoSite { slug: string; name: string; image: string }
+/** colors and fonts: the site's current look, for the AI tools exchange. */
+export interface DemoSite { slug: string; name: string; image: string; colors: string[]; fonts: string[] }
 export interface DemoColour { hex: string; name: string; total: number; sites: DemoSite[] }
 /** A real redesign the library caught: what the colours and type became. */
 export interface DemoRedesign {
@@ -28,7 +30,29 @@ export interface DemoRedesign {
   before: { colors: string[]; fonts: string[] }
   after: { colors: string[]; fonts: string[]; capture: string | null }
 }
-export interface ProSample { trends: string[]; demo: DemoColour[]; redesign: DemoRedesign | null }
+/** A share of new sites (last 30 days) against the share before. */
+export interface TrendMove { name: string; now: number; before: number }
+/** This month's trends as evidence: accent families and the rising face. */
+export interface TrendView { hues: (TrendMove & { hex: string })[]; font: TrendMove | null; recentCount: number }
+export interface ProSample { trends: string[]; demo: DemoColour[]; redesign: DemoRedesign | null; trend: TrendView | null }
+
+export const EMPTY_SAMPLE: ProSample = { trends: [], demo: [], redesign: null, trend: null }
+
+/** Pure, from the cached trends report: no extra query. */
+export function trendView(t: Trends): TrendView | null {
+  if (!t.recentCount || !t.earlierCount) return null
+  const hues = t.hues
+    .filter((h): h is typeof h & { hex: string } => h.name !== 'Neutral' && Boolean(h.hex))
+    .slice(0, 4)
+    .map(h => ({ name: h.name, hex: h.hex, now: h.recent, before: h.earlier }))
+  const share = (n: number, of: number) => (of ? n / of : 0)
+  const font = t.fonts
+    .filter(f => f.recent >= 2)
+    .map(f => ({ name: fontName(f.name), now: share(f.recent, t.recentCount), before: share(f.earlier, t.earlierCount) }))
+    .sort((a, b) => (b.now - b.before) - (a.now - a.before))[0]
+  if (hues.length < 2) return null
+  return { hues, font: font && font.now > font.before ? font : null, recentCount: t.recentCount }
+}
 
 const PER_COLOUR = 6
 
@@ -39,15 +63,20 @@ export async function loadDemo(): Promise<DemoColour[]> {
   const wanted = [...new Set(runs.flatMap(r => r.ids.slice(0, PER_COLOUR * 2)))]
   if (!wanted.length) return []
   const rows = await getSql()`
-    SELECT id, source_url, source_name, COALESCE(thumbnail_optimized_url, screenshot_url) AS image
-    FROM design_sources WHERE id = ANY(${wanted}) AND COALESCE(thumbnail_optimized_url, screenshot_url) IS NOT NULL`
+    SELECT ds.id, ds.source_url, ds.source_name, COALESCE(ds.thumbnail_optimized_url, ds.screenshot_url) AS image,
+           eh.palette, eh.typography
+    FROM design_sources ds LEFT JOIN extraction_history eh ON eh.id = ds.current_extraction_id
+    WHERE ds.id = ANY(${wanted}) AND COALESCE(ds.thumbnail_optimized_url, ds.screenshot_url) IS NOT NULL`
   const byId = new Map((rows as any[]).map(r => [Number(r.id), r]))
   return runs.map(r => ({
     hex: r.hex,
     name: r.name,
     total: r.ids.length,
     sites: r.ids.map(id => byId.get(id)).filter(Boolean).slice(0, PER_COLOUR)
-      .map((s: any) => ({ slug: siteSlug(s.source_url), name: siteName(cleanTitle(s.source_name, s.source_url), s.source_url), image: s.image as string })),
+      .map((s: any) => ({
+        slug: siteSlug(s.source_url), name: siteName(cleanTitle(s.source_name, s.source_url), s.source_url), image: s.image as string,
+        colors: hexes(s.palette).slice(0, 6), fonts: families(s.typography).filter(f => !isSystemFont(f)).slice(0, 2),
+      })),
   })).filter(c => c.sites.length >= 3)
 }
 
@@ -96,10 +125,11 @@ export async function loadRedesign(): Promise<DemoRedesign | null> {
 }
 
 export async function loadProSample(): Promise<ProSample> {
-  const [trends, demo, redesign] = await Promise.all([
-    trendsCached().then(t => { const f = strongestFinding(t); return f ? [f] : [] }).catch(() => [] as string[]),
+  const [report, demo, redesign] = await Promise.all([
+    trendsCached().catch(() => null),
     loadDemo().catch(() => [] as DemoColour[]),
     loadRedesign().catch(() => null),
   ])
-  return { trends, demo, redesign }
+  const finding = report ? strongestFinding(report) : null
+  return { trends: finding ? [finding] : [], demo, redesign, trend: report ? trendView(report) : null }
 }

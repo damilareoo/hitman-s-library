@@ -33,7 +33,7 @@ const AMBER = ['#c96a1c', '#d9822b', '#e07b39', '#e8a04a', '#d4952f']
 /* ── Buttons ────────────────────────────────────────────────────────────── */
 
 export function ButtonSection() {
-  const [chip, setChip] = useState<'month' | 'year'>('year')
+  const [chip, setChip] = useState<'' | 'AA' | 'AAA'>('AA')
   return (
     <Section id="buttons" n="07" title="Buttons" lede="Two sizes, three looks, plus icon and chip. One primary per surface, pushed right. Labels are verbs.">
       <Specimen name="BTN · md 32px" file="member-card.ts" code={`BTN.primary\n${BTN.primary}\n\nBTN.secondary\n${BTN.secondary}\n\nBTN.ghost\n${BTN.ghost}`}>
@@ -54,9 +54,9 @@ export function ButtonSection() {
           <button className={BTN.icon} aria-label="Close"><X className={ICON.button} weight="bold" /></button>
         </Specimen>
         <Specimen name="BTN.chip(active) · 28px" file="member-card.ts" code={`BTN.chip(true)\n${BTN.chip(true)}\n\nBTN.chip(false)\n${BTN.chip(false)}`}>
-          <div role="radiogroup" aria-label="Billing" className="flex gap-1.5">
-            {(['month', 'year'] as const).map(i => (
-              <button key={i} role="radio" aria-checked={chip === i} onClick={() => setChip(i)} className={BTN.chip(chip === i)}>{i === 'month' ? 'Monthly' : 'Yearly −20%'}</button>
+          <div role="radiogroup" aria-label="Readable text" className="flex gap-1.5">
+            {(['', 'AA', 'AAA'] as const).map(i => (
+              <button key={i || 'any'} role="radio" aria-checked={chip === i} onClick={() => setChip(i)} className={BTN.chip(chip === i)}>{i || 'Any'}</button>
             ))}
           </div>
           <button className={BTN.chip(false) + ' gap-1.5'}>Font: Inter <X className={ICON.micro + ' text-ink-4'} weight="bold" /></button>

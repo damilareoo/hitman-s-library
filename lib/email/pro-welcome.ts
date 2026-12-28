@@ -24,7 +24,7 @@ export function proGifFor(swatches: Swatch[]): string {
   return `${SITE}/email/pro-h${String(bucket).padStart(3, '0')}.gif`
 }
 
-export function proWelcomeEmail({ name, memberNo, swatches }: { name: string; memberNo: number; swatches: Swatch[] }) {
+export function proWelcomeEmail({ name, memberNo, swatches, lifetime = false }: { name: string; memberNo: number; swatches: Swatch[]; lifetime?: boolean }) {
   const no = String(memberNo).padStart(4, '0')
   const hello = name ? `${esc(name.split(' ')[0])}, every colour in the library is yours to take.` : 'Every colour in the library is yours to take.'
   const item = (t: string) => `<tr><td style="padding:3px 0;font:400 14px/1.45 ${FONT};color:#3d3c38">${t}</td></tr>`
@@ -48,7 +48,7 @@ export function proWelcomeEmail({ name, memberNo, swatches }: { name: string; me
     </tr></table>
   </td></tr>
 </table>
-<p style="margin:16px 0 0;font:400 12px/1.5 ${FONT};color:${C.muted}">Manage or cancel any time at <a href="${SITE}/pro" style="color:${C.muted}">hitmanslibrary.xyz/pro</a>.</p>
+<p style="margin:16px 0 0;font:400 12px/1.5 ${FONT};color:${C.muted}">${lifetime ? 'One payment, nothing renews. Pro stays yours for as long as the library runs.' : `Manage or cancel any time at <a href="${SITE}/pro" style="color:${C.muted}">hitmanslibrary.xyz/pro</a>.`}</p>
 </td></tr></table>
 </body></html>`
   const text = `You're Pro.
@@ -61,7 +61,7 @@ ${name ? `${name.split(' ')[0]}, every` : 'Every'} colour in the library is your
 - Monthly trends
 
 Open the library: ${SITE}/
-Manage your subscription: ${SITE}/pro
+${lifetime ? 'One payment, nothing renews. Pro stays yours for as long as the library runs.' : `Manage your subscription: ${SITE}/pro`}
 Bachs sends your receipt separately.
 
 Membership No. ${no}`

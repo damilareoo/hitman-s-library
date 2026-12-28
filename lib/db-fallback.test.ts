@@ -24,6 +24,7 @@ describe('isKeepable', () => {
   })
   test('writes are never kept', () => {
     expect(isKeepable('INSERT INTO hits (kind) VALUES ($1)')).toBe(false)
+    expect(isKeepable('SELECT count(*)::int AS taken FROM lifetime_grants WHERE refunded_at IS NULL')).toBe(false)
     expect(isKeepable('WITH d AS (DELETE FROM x RETURNING *) SELECT * FROM d')).toBe(false)
     expect(isKeepable('SELECT * FROM design_sources FOR UPDATE')).toBe(false)
   })

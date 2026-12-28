@@ -11,13 +11,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAccount, openSignIn, ACCOUNT_EVENT } from '@/lib/account-client'
 import { loadBachs, onBachsEvent } from '@/lib/bachs/client'
 import { track } from '@/lib/analytics'
+import type { Plan } from '@/data/price-groups'
 
 export type CheckoutPhase = 'idle' | 'opening' | 'finishing' | 'failed'
-export type Interval = 'month' | 'year'
+export type { Plan }
 
 export function useCheckout(surface: string) {
-  const { status, pro } = useAccount()
+  const { status, pro, lifetime, billing } = useAccount()
   const [phase, setPhase] = useState<CheckoutPhase>('idle')
+  // The last lifetime seat went while this page was open: stays true.
+  const [soldOut, setSoldOut] = useState(false)
 
   // After payment, ask who is signed in until the webhook has landed.
   const finishing = useCallback(() => {
@@ -46,7 +49,7 @@ export function useCheckout(surface: string) {
     if (body?.url) window.location.href = body.url
   }, [])
 
-  const open = useCallback(async (interval: Interval) => {
+  const open = useCallback(async (interval: Plan) => {
     if (status !== 'signed-in') return openSignIn('join')
     setPhase('opening')
     track('checkout_opened', { interval, surface })
@@ -55,8 +58,14 @@ export function useCheckout(surface: string) {
         loadBachs().catch(() => null),
         fetch('/api/checkout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ interval }) }),
       ])
-      // A subscription that's past due: fix the card in the portal, don't buy twice.
-      if (res.status === 409) { setPhase('idle'); return manage() }
+      if (res.status === 409) {
+        const { error } = await res.json().catch(() => ({})) as { error?: string }
+        if (error === 'sold-out') { setSoldOut(true); setPhase('idle'); return }
+        // Already lifetime: reload the account, and the card says so.
+        if (error === 'already-lifetime') { setPhase('idle'); window.dispatchEvent(new Event(ACCOUNT_EVENT)); return }
+        // A subscription that's past due: fix the card in the portal, don't buy twice.
+        setPhase('idle'); return manage()
+      }
       if (!res.ok) throw new Error(String(res.status))
       const { checkoutUrl } = await res.json() as { checkoutUrl: string }
       // No overlay (blocked script, old browser): the same checkout as a page.
@@ -68,5 +77,5 @@ export function useCheckout(surface: string) {
     }
   }, [status, surface, manage])
 
-  return { phase, open, manage, finishing, pro, status }
+  return { phase, soldOut, open, manage, finishing, pro, lifetime: Boolean(lifetime), billing: Boolean(billing), status }
 }

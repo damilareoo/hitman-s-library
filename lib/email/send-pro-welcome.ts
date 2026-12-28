@@ -6,7 +6,7 @@ import { getSql } from '@/lib/db'
 import { proWelcomeEmail } from './pro-welcome'
 import type { Swatch } from '@/lib/pro/palette'
 
-export async function sendProWelcome(userId: string): Promise<void> {
+export async function sendProWelcome(userId: string, opts: { lifetime?: boolean } = {}): Promise<void> {
   const [u] = await getSql()`
     SELECT u.email, u.name, u.member_no, COALESCE(d.favorite_ids, '{}') AS favs
       FROM users u LEFT JOIN user_data d ON d.user_id = u.id WHERE u.id = ${userId}::uuid`
@@ -18,7 +18,7 @@ export async function sendProWelcome(userId: string): Promise<void> {
            jsonb_array_elements(CASE WHEN jsonb_typeof(eh.palette) = 'array' THEN eh.palette ELSE '[]'::jsonb END) p
      WHERE ds.id = ANY(${favs}::int[]) AND p->>'hex' ~* '^#[0-9a-f]{6}$'` : []
   const swatches: Swatch[] = rows.map(r => [String(r.hex).toLowerCase(), ''] as Swatch)
-  const { subject, html, text } = proWelcomeEmail({ name: u.name ?? '', memberNo: Number(u.member_no), swatches })
+  const { subject, html, text } = proWelcomeEmail({ name: u.name ?? '', memberNo: Number(u.member_no), swatches, lifetime: opts.lifetime })
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'content-type': 'application/json' },

@@ -27,6 +27,10 @@ const SECTIONS: LegalSection[] = [
     body: <>Pro is a subscription, billed monthly or yearly. The price is the same everywhere and is charged in US dollars. It renews automatically until you cancel. Cancel any time from Manage subscription on the Pro page, or by writing to us; you keep Pro until the end of the period you paid for.</>,
   },
   {
+    title: 'Lifetime',
+    body: <>Lifetime is one payment for Pro with no renewals, offered to the first 100 members only. It covers Pro as it is offered over time, for as long as we run Hitman&apos;s Library. It belongs to your account and can&apos;t be transferred, and deleting your account ends it.</>,
+  },
+  {
     title: 'Payments',
     body: <>We sell Pro ourselves. Payments are processed by Bachs (bachs.io), and your card details go to Bachs, never to us. Payments are final, except for billing mistakes (see <a href="/refunds" className="underline underline-offset-2">Refunds</a>). Questions about a charge come to us at {mail}.</>,
   },
@@ -49,5 +53,5 @@ const SECTIONS: LegalSection[] = [
 ]
 
 export default function TermsPage() {
-  return <LegalPage title="Terms" lede="The rules for using the library and Pro, in plain words" updated="November 14, 2026" sections={SECTIONS} />
+  return <LegalPage title="Terms" lede="The rules for using the library and Pro, in plain words" updated="December 27, 2026" sections={SECTIONS} />
 }
